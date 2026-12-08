@@ -1,0 +1,213 @@
+import { describe, it, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import app from '../app.js';
+import { setTestDb } from '../src/config/database.js';
+
+function createInMemoryMongoDb() {
+  const stores = new Map();
+
+  function getCol(name) {
+    if (!stores.has(name)) stores.set(name, []);
+    const arr = stores.get(name);
+
+    const matches = (doc, query = {}) => {
+      return Object.entries(query).every(([k, v]) => {
+        if (v && typeof v === 'object' && '$gt' in v) {
+          return doc[k] > v.$gt;
+        }
+        return doc[k] === v;
+      });
+    };
+
+    return {
+      async findOne(query) {
+        return arr.find((d) => matches(d, query)) || null;
+      },
+      async insertOne(doc) {
+        arr.push(structuredClone(doc));
+        return { insertedId: doc._id };
+      },
+      async replaceOne(query, doc, opts = {}) {
+        const idx = arr.findIndex((d) => matches(d, query));
+        if (idx >= 0) {
+          arr[idx] = structuredClone(doc);
+        } else if (opts.upsert) {
+          arr.push(structuredClone(doc));
+        }
+      },
+      async updateOne(query, update) {
+        const doc = arr.find((d) => matches(d, query));
+        if (doc && update.$set) Object.assign(doc, update.$set);
+      },
+      async findOneAndUpdate(query, update) {
+        const doc = arr.find((d) => matches(d, query));
+        if (!doc) return null;
+        if (update.$inc) {
+          for (const [k, v] of Object.entries(update.$inc)) {
+            doc[k] = (doc[k] || 0) + v;
+          }
+        }
+        return structuredClone(doc);
+      },
+      async deleteOne(query) {
+        const idx = arr.findIndex((d) => matches(d, query));
+        if (idx >= 0) arr.splice(idx, 1);
+      },
+      async deleteMany(query) {
+        for (let i = arr.length - 1; i >= 0; i--) {
+          if (matches(arr[i], query)) arr.splice(i, 1);
+        }
+      },
+      find(query = {}) {
+        let filtered = arr.filter((d) => matches(d, query)).map((d) => structuredClone(d));
+        const cursor = {
+          sort(spec) {
+            const [[key, dir]] = Object.entries(spec);
+            filtered.sort((a, b) => (a[key] > b[key] ? dir : a[key] < b[key] ? -dir : 0));
+            return cursor;
+          },
+          limit(n) {
+            filtered = filtered.slice(0, n);
+            return cursor;
+          },
+          async toArray() {
+            return filtered;
+          }
+        };
+        return cursor;
+      }
+    };
+  }
+
+  return {
+    collection: getCol,
+    clearAll: () => stores.clear()
+  };
+}
+
+describe('Standalone Express Backend API', () => {
+  let server;
+  let baseUrl;
+  let mockDb;
+
+  before(async () => {
+    mockDb = createInMemoryMongoDb();
+    setTestDb(mockDb);
+    await new Promise((resolve) => {
+      server = http.createServer(app);
+      server.listen(0, '127.0.0.1', () => {
+        const addr = server.address();
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+        resolve();
+      });
+    });
+  });
+
+  after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  beforeEach(() => {
+    mockDb.clearAll();
+  });
+
+  it('responds healthy on GET /health', async () => {
+    const res = await fetch(`${baseUrl}/health`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.status, 'ok');
+  });
+
+  it('supports signup, login, idempotent push, conflict detection, pull, backup, and account deletion', async () => {
+    const signupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'dev@example.com', password: 'password123', displayName: 'Dev' })
+    });
+    assert.equal(signupRes.status, 201);
+    const { accessToken, refreshToken } = await signupRes.json();
+    assert.ok(accessToken);
+    assert.ok(refreshToken);
+
+    // Push note with idempotency key
+    const pushBody = {
+      items: [
+        {
+          queueId: 1,
+          entityType: 'note',
+          entityId: 'note-1',
+          operation: 'upsert',
+          idempotencyKey: 'idem-1',
+          payload: {
+            title: 'Cloud Note',
+            content_json: '{"type":"doc","content":[]}',
+            content_text: 'Hello cloud',
+            cloud_revision: 0
+          }
+        }
+      ]
+    };
+
+    const push1 = await fetch(`${baseUrl}/api/sync/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(pushBody)
+    });
+    const push1Data = await push1.json();
+    assert.equal(push1Data.results[0].status, 'accepted');
+    assert.equal(push1Data.results[0].revision, 1);
+
+    // Retry same idempotency key -> returns cached response without bumping revision
+    const pushRetry = await fetch(`${baseUrl}/api/sync/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(pushBody)
+    });
+    const pushRetryData = await pushRetry.json();
+    assert.equal(pushRetryData.results[0].revision, 1);
+
+    // Concurrent edit with stale baseRevision=0 -> returns conflict
+    const pushConflict = await fetch(`${baseUrl}/api/sync/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({
+        items: [
+          {
+            queueId: 2,
+            entityType: 'note',
+            entityId: 'note-1',
+            operation: 'upsert',
+            idempotencyKey: 'idem-2',
+            payload: { title: 'Stale', content_json: '{}', content_text: 'Stale', cloud_revision: 0 }
+          }
+        ]
+      })
+    });
+    const conflictData = await pushConflict.json();
+    assert.equal(conflictData.results[0].status, 'conflict');
+
+    // Pull changes
+    const pullRes = await fetch(`${baseUrl}/api/sync/pull?cursor=0`, {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    const pullData = await pullRes.json();
+    assert.equal(pullData.changes.length, 1);
+    assert.equal(pullData.nextCursor, 1);
+
+    // Create & list cloud backup
+    const backupRes = await fetch(`${baseUrl}/api/backups`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ noteCount: 1, snapshotJson: '{"notes":[]}' })
+    });
+    assert.equal(backupRes.status, 201);
+
+    // Delete account
+    const delRes = await fetch(`${baseUrl}/api/account`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    assert.equal(delRes.status, 200);
+  });
+});

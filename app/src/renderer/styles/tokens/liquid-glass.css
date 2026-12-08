@@ -1,0 +1,31 @@
+:root[data-theme="liquid-glass"][data-appearance="light"] {
+  --sidebar-bg: rgba(242, 244, 248, 0.72);
+  --list-bg: rgba(250, 251, 253, 0.84);
+  --toolbar-bg: rgba(248, 249, 252, 0.74);
+  --popover-bg: rgba(255, 255, 255, 0.78);
+  --glass-blur: blur(24px) saturate(180%);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --glass-border: 1px solid rgba(255, 255, 255, 0.6);
+  --pane-radius: 12px;
+  --pane-gap: 8px;
+  --item-radius: 8px;
+  --control-radius: 9999px;
+  --sidebar-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  --window-backdrop: linear-gradient(135deg, #e8eef7 0%, #f3eff7 48%, #eaf2f5 100%);
+}
+
+:root[data-theme="liquid-glass"][data-appearance="dark"] {
+  --sidebar-bg: rgba(34, 34, 38, 0.68);
+  --list-bg: rgba(26, 26, 29, 0.82);
+  --toolbar-bg: rgba(32, 32, 36, 0.72);
+  --popover-bg: rgba(40, 40, 45, 0.78);
+  --glass-blur: blur(26px) saturate(170%);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-border: 1px solid rgba(255, 255, 255, 0.11);
+  --pane-radius: 12px;
+  --pane-gap: 8px;
+  --item-radius: 8px;
+  --control-radius: 9999px;
+  --sidebar-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
+  --window-backdrop: linear-gradient(135deg, #16181f 0%, #1c1922 50%, #141a1f 100%);
+}

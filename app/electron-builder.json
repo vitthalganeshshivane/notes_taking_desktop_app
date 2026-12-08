@@ -1,0 +1,45 @@
+{
+  "appId": "com.notesdesktop.app",
+  "productName": "Notes",
+  "directories": {
+    "output": "release",
+    "buildResources": "assets"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "database/**/*",
+    "src/shared/**/*",
+    "assets/**/*",
+    "package.json"
+  ],
+  "asar": true,
+  "win": {
+    "icon": "assets/icon.png",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "artifactName": "${productName}-${version}-${arch}.${ext}"
+  },
+  "mac": {
+    "icon": "assets/icon.png",
+    "category": "public.app-category.productivity",
+    "target": ["dmg", "zip"]
+  },
+  "linux": {
+    "icon": "assets/icon.png",
+    "category": "Office",
+    "target": ["AppImage", "deb"]
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true
+  }
+}

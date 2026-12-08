@@ -1,0 +1,50 @@
+{
+  "name": "macos-notes-desktop",
+  "version": "1.0.0",
+  "description": "macOS-inspired local-first desktop note-taking application with Liquid Glass and Sequoia Classic themes",
+  "main": "electron/main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:electron": "node scripts/dev-electron.js",
+    "build": "node scripts/build-renderer.js",
+    "preview": "npm run build && node scripts/preview-frontend.js",
+    "test": "node --test tests/*.test.js",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "package:win": "npm run build && electron-builder --win --config electron-builder.json",
+    "package:dir": "npm run build && electron-builder --dir --config electron-builder.json"
+  },
+  "dependencies": {
+    "@tiptap/extension-character-count": "^3.35.2",
+    "@tiptap/extension-color": "^3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-placeholder": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extension-task-item": "^3.35.2",
+    "@tiptap/extension-task-list": "^3.35.2",
+    "@tiptap/extension-text-align": "^3.35.2",
+    "@tiptap/extension-text-style": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "lucide-react": "^1.89.0",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild-wasm": "^0.28.2",
+    "playwright": "^1.65.2",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "license": "MIT"
+}

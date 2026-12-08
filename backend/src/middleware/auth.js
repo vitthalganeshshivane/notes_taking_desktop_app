@@ -1,0 +1,17 @@
+import { verifyAccessToken } from '../utils/tokens.js';
+
+export function requireAuth(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) {
+    return res.status(401).json({ error: 'Missing authorization token' });
+  }
+
+  try {
+    const payload = verifyAccessToken(token);
+    req.user = { id: payload.sub, email: payload.email };
+    return next();
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired access token' });
+  }
+}

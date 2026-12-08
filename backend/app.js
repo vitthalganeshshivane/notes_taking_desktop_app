@@ -1,0 +1,37 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { env } from './src/config/env.js';
+import { errorHandler } from './src/middleware/errorHandler.js';
+import { authRoutes } from './src/routes/authRoutes.js';
+import { syncRoutes } from './src/routes/syncRoutes.js';
+import { backupRoutes } from './src/routes/backupRoutes.js';
+import { accountRoutes } from './src/routes/accountRoutes.js';
+
+const app = express();
+
+app.set('trust proxy', 1);
+app.use(helmet());
+
+const allowedOrigins = env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
+app.use(
+  cors({
+    origin: allowedOrigins.includes('*') ? true : allowedOrigins,
+    credentials: true
+  })
+);
+
+app.use(express.json({ limit: '16mb' }));
+
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/sync', syncRoutes);
+app.use('/api/backups', backupRoutes);
+app.use('/api/account', accountRoutes);
+
+app.use(errorHandler);
+
+export default app;

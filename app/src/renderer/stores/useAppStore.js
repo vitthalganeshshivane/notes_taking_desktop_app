@@ -58,6 +58,10 @@ export const useAppStore = create((set, get) => ({
     lastError: null,
     secureStorageAvailable: true
   },
+  vaultStatus: {
+    configured: false,
+    unlocked: false
+  },
 
   toast: null,
   showToast(message, type = 'info') {
@@ -69,18 +73,55 @@ export const useAppStore = create((set, get) => ({
 
   async initialize() {
     if (!api()) return;
-    const [platform, isMaximized, prefs, folders, tags, syncStatus] = await Promise.all([
+    const [platform, isMaximized, prefs, folders, tags, syncStatus, vaultStatus] = await Promise.all([
       api().window.getPlatform(),
       api().window.isMaximized(),
       api().preferences.getAll(),
       api().folders.list(),
       api().tags.list(),
-      api().sync.getStatus()
+      api().sync.getStatus(),
+      api().vault?.getStatus ? api().vault.getStatus() : Promise.resolve({ configured: false, unlocked: false })
     ]);
 
     applyThemeAttributes(prefs.designLanguage, prefs.appearance);
-    set({ platform, isMaximized, preferences: prefs, folders, tags, syncStatus });
+    set({ platform, isMaximized, preferences: prefs, folders, tags, syncStatus, vaultStatus });
     await Promise.all([get().loadNotes(), get().loadWhiteboards()]);
+  },
+
+  async refreshVaultStatus() {
+    if (!api()?.vault) return;
+    const vaultStatus = await api().vault.getStatus();
+    set({ vaultStatus });
+  },
+
+  async unlockVault(password) {
+    if (!api()?.vault) return;
+    const vaultStatus = await api().vault.unlock(password);
+    set({ vaultStatus });
+    await Promise.all([get().loadNotes(), get().loadWhiteboards()]);
+    get().showToast('Vault unlocked');
+  },
+
+  async lockVault() {
+    if (!api()?.vault) return;
+    const vaultStatus = await api().vault.lock();
+    set({ vaultStatus });
+    await Promise.all([get().loadNotes(), get().loadWhiteboards()]);
+    get().showToast('Vault locked');
+  },
+
+  async toggleItemLock(type, id, encrypt) {
+    if (!api()?.vault) return;
+    const status = await api().vault.getStatus();
+    if (!status.configured || !status.unlocked) {
+      get().openSettings('sync');
+      get().showToast('Set up or unlock your Encryption Vault first');
+      return;
+    }
+    await api().vault.toggleItemLock({ type, id, encrypt });
+    if (type === 'note') await get().loadNotes();
+    else await get().loadWhiteboards();
+    get().showToast(encrypt ? 'Encrypted with password' : 'Encryption removed');
   },
 
   setWorkspaceMode(workspaceMode) {

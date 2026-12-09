@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Excalidraw } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
-import { Plus, Pin, Star, Trash2, Search, PenTool, CloudDownload, Upload, X } from 'lucide-react';
+import { Plus, Pin, Star, Trash2, Search, PenTool, CloudDownload, Upload, X, Lock, Unlock } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore.js';
 import { resolveAppearance } from '../../utils/theme.js';
 import { CS_LIBRARY_ITEMS } from './csLibrary.generated.js';
@@ -25,8 +25,12 @@ export function WhiteboardWorkspace() {
   const syncStatus = useAppStore((s) => s.syncStatus);
   const openSettings = useAppStore((s) => s.openSettings);
   const showToast = useAppStore((s) => s.showToast);
+  const toggleItemLock = useAppStore((s) => s.toggleItemLock);
+  const unlockVault = useAppStore((s) => s.unlockVault);
 
   const [title, setTitle] = useState('');
+  const [wbPassInput, setWbPassInput] = useState('');
+  const [wbUnlockErr, setWbUnlockErr] = useState('');
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [categories, setCategories] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -244,6 +248,13 @@ export function WhiteboardWorkspace() {
                   <span>Cloud Libraries</span>
                 </button>
                 <button
+                  className={`toolbar-btn ${activeWhiteboard.is_encrypted ? 'is-active' : ''}`}
+                  onClick={() => toggleItemLock('whiteboard', activeWhiteboard.id, !activeWhiteboard.is_encrypted)}
+                  title={activeWhiteboard.is_encrypted ? 'Remove Whiteboard Encryption' : 'Encrypt Whiteboard'}
+                >
+                  {activeWhiteboard.is_encrypted ? <Lock size={14} /> : <Unlock size={14} />}
+                </button>
+                <button
                   className={`toolbar-btn ${activeWhiteboard.is_pinned ? 'is-active' : ''}`}
                   onClick={() => updateWhiteboard(activeWhiteboard.id, { isPinned: !activeWhiteboard.is_pinned })}
                   title="Pin Whiteboard"
@@ -269,16 +280,69 @@ export function WhiteboardWorkspace() {
             </div>
 
             <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-              <Excalidraw
-                key={activeWhiteboard.id}
-                theme={appearance}
-                initialData={initialData}
-                onChange={handleSceneChange}
-                excalidrawAPI={(api) => {
-                  excalidrawApiRef.current = api;
-                  api.updateLibrary({ libraryItems: CS_LIBRARY_ITEMS, merge: true });
-                }}
-              />
+              {activeWhiteboard.locked ? (
+                <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setWbUnlockErr('');
+                      try {
+                        await unlockVault(wbPassInput);
+                        setWbPassInput('');
+                      } catch (err) {
+                        setWbUnlockErr(err.message);
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 10,
+                      maxWidth: 320,
+                      width: '100%',
+                      padding: 24,
+                      borderRadius: 14,
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-hairline)'
+                    }}
+                  >
+                    <Lock size={28} style={{ color: 'var(--accent)' }} />
+                    <div style={{ fontWeight: 600, fontSize: 15 }}>Whiteboard is Locked</div>
+                    <input
+                      type="password"
+                      placeholder="Enter vault password"
+                      value={wbPassInput}
+                      onChange={(e) => setWbPassInput(e.target.value)}
+                      required
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--bg-input)'
+                      }}
+                    />
+                    {wbUnlockErr && <div style={{ color: 'var(--danger)', fontSize: 12 }}>{wbUnlockErr}</div>}
+                    <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                      Unlock Whiteboard
+                    </button>
+                    <button type="button" className="toolbar-btn" style={{ fontSize: 12 }} onClick={() => openSettings('sync')}>
+                      Forgot password? Reset via Email OTP
+                    </button>
+                  </form>
+                </div>
+              ) : (
+                <Excalidraw
+                  key={activeWhiteboard.id}
+                  theme={appearance}
+                  initialData={initialData}
+                  onChange={handleSceneChange}
+                  excalidrawAPI={(api) => {
+                    excalidrawApiRef.current = api;
+                    api.updateLibrary({ libraryItems: CS_LIBRARY_ITEMS, merge: true });
+                  }}
+                />
+              )}
             </div>
           </>
         )}

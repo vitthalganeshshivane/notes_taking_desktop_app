@@ -41,7 +41,8 @@ import {
   Upload,
   Hash,
   X,
-  AlertTriangle
+  AlertTriangle,
+  Lock
 } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore.js';
 
@@ -59,8 +60,11 @@ export function NoteEditor() {
   const showToast = useAppStore((s) => s.showToast);
   const openSettings = useAppStore((s) => s.openSettings);
   const createNote = useAppStore((s) => s.createNote);
+  const unlockVault = useAppStore((s) => s.unlockVault);
 
   const [title, setTitle] = useState('');
+  const [vaultPassInput, setVaultPassInput] = useState('');
+  const [unlockErr, setUnlockErr] = useState('');
   const [linkPromptOpen, setLinkPromptOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
@@ -233,6 +237,66 @@ export function NoteEditor() {
             Create New Note
           </button>
         </div>
+      </main>
+    );
+  }
+
+  if (activeNote.locked) {
+    return (
+      <main className="pane pane-canvas" style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setUnlockErr('');
+            try {
+              await unlockVault(vaultPassInput);
+              setVaultPassInput('');
+            } catch (err) {
+              setUnlockErr(err.message);
+            }
+          }}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 10,
+            maxWidth: 320,
+            width: '100%',
+            padding: 24,
+            borderRadius: 14,
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-hairline)'
+          }}
+        >
+          <Lock size={28} style={{ color: 'var(--accent)' }} />
+          <div style={{ fontWeight: 600, fontSize: 15 }}>"{activeNote.title || 'Untitled Note'}" is Locked</div>
+          <input
+            type="password"
+            placeholder="Enter vault password"
+            value={vaultPassInput}
+            onChange={(e) => setVaultPassInput(e.target.value)}
+            required
+            style={{
+              width: '100%',
+              padding: '8px 10px',
+              borderRadius: 8,
+              border: '1px solid var(--border-strong)',
+              background: 'var(--bg-input)'
+            }}
+          />
+          {unlockErr && <div style={{ color: 'var(--danger)', fontSize: 12 }}>{unlockErr}</div>}
+          <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+            Unlock Note
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn"
+            style={{ fontSize: 12 }}
+            onClick={() => openSettings('sync')}
+          >
+            Forgot password? Reset via Email OTP
+          </button>
+        </form>
       </main>
     );
   }

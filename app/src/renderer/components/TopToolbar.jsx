@@ -15,6 +15,8 @@ import {
   Sparkles,
   FileText,
   PenTool,
+  Lock,
+  Unlock,
   Minus,
   Square,
   Copy,
@@ -41,6 +43,9 @@ export function TopToolbar() {
   const syncStatus = useAppStore((s) => s.syncStatus);
   const triggerSync = useAppStore((s) => s.triggerSync);
   const openSettings = useAppStore((s) => s.openSettings);
+  const toggleItemLock = useAppStore((s) => s.toggleItemLock);
+  const vaultStatus = useAppStore((s) => s.vaultStatus);
+  const lockVault = useAppStore((s) => s.lockVault);
 
   const isMac = platform === 'darwin';
   const nextTheme = preferences.designLanguage === 'liquid-glass' ? 'sequoia' : 'liquid-glass';
@@ -141,6 +146,14 @@ export function TopToolbar() {
             >
               <Trash2 size={15} />
             </button>
+            <button
+              className={`toolbar-btn ${activeNote.is_encrypted ? 'is-active' : ''}`}
+              onClick={() => toggleItemLock('note', activeNote.id, !activeNote.is_encrypted)}
+              title={activeNote.is_encrypted ? 'Remove Note Encryption' : 'Encrypt Note with Password'}
+              aria-label="Encrypt Note"
+            >
+              {activeNote.is_encrypted ? <Lock size={15} /> : <Unlock size={15} />}
+            </button>
             <div style={{ width: 1, height: 18, background: 'var(--border-hairline)', margin: '0 2px' }} />
             <button
               className={`toolbar-btn ${showFormatBar ? 'is-active' : ''}`}
@@ -159,6 +172,17 @@ export function TopToolbar() {
               <Search size={15} />
             </button>
           </>
+        )}
+
+        {vaultStatus.configured && vaultStatus.unlocked && (
+          <button
+            className="toolbar-btn"
+            onClick={lockVault}
+            title="Lock Encrypted Vault"
+            aria-label="Lock Vault"
+          >
+            <Lock size={14} />
+          </button>
         )}
 
         <button

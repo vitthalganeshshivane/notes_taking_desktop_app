@@ -17,6 +17,14 @@ const CHANNELS = {
   NOTES_PERMANENT_DELETE: 'notes:permanentDelete',
   NOTES_EMPTY_TRASH: 'notes:emptyTrash',
 
+  WHITEBOARDS_LIST: 'whiteboards:list',
+  WHITEBOARDS_GET: 'whiteboards:get',
+  WHITEBOARDS_CREATE: 'whiteboards:create',
+  WHITEBOARDS_UPDATE: 'whiteboards:update',
+  WHITEBOARDS_SOFT_DELETE: 'whiteboards:softDelete',
+  WHITEBOARDS_RESTORE: 'whiteboards:restore',
+  WHITEBOARDS_PERMANENT_DELETE: 'whiteboards:permanentDelete',
+
   FOLDERS_LIST: 'folders:list',
   FOLDERS_CREATE: 'folders:create',
   FOLDERS_RENAME: 'folders:rename',
@@ -53,7 +61,11 @@ const CHANNELS = {
   SYNC_LIST_CLOUD_BACKUPS: 'sync:listCloudBackups',
   SYNC_RESTORE_CLOUD_BACKUP: 'sync:restoreCloudBackup',
   SYNC_EXPORT_ACCOUNT: 'sync:exportAccount',
-  SYNC_DELETE_ACCOUNT: 'sync:deleteAccount'
+  SYNC_DELETE_ACCOUNT: 'sync:deleteAccount',
+
+  LIBRARIES_GET_CATEGORIES: 'libraries:getCategories',
+  LIBRARIES_GET_ITEMS: 'libraries:getItems',
+  LIBRARIES_PICK_AND_UPLOAD: 'libraries:pickAndUpload'
 };
 
 const api = {
@@ -83,6 +95,15 @@ const api = {
     emptyTrash: () => ipcRenderer.invoke(CHANNELS.NOTES_EMPTY_TRASH),
     exportMarkdown: (payload) => ipcRenderer.invoke(CHANNELS.NOTES_EXPORT_MARKDOWN, payload),
     importMarkdown: (folderId) => ipcRenderer.invoke(CHANNELS.NOTES_IMPORT_MARKDOWN, folderId)
+  },
+  whiteboards: {
+    list: (filter) => ipcRenderer.invoke(CHANNELS.WHITEBOARDS_LIST, filter),
+    get: (id) => ipcRenderer.invoke(CHANNELS.WHITEBOARDS_GET, id),
+    create: (payload) => ipcRenderer.invoke(CHANNELS.WHITEBOARDS_CREATE, payload),
+    update: (payload) => ipcRenderer.invoke(CHANNELS.WHITEBOARDS_UPDATE, payload),
+    softDelete: (id) => ipcRenderer.invoke(CHANNELS.WHITEBOARDS_SOFT_DELETE, id),
+    restore: (id) => ipcRenderer.invoke(CHANNELS.WHITEBOARDS_RESTORE, id),
+    permanentDelete: (id) => ipcRenderer.invoke(CHANNELS.WHITEBOARDS_PERMANENT_DELETE, id)
   },
   folders: {
     list: () => ipcRenderer.invoke(CHANNELS.FOLDERS_LIST),
@@ -125,6 +146,11 @@ const api = {
     restoreCloudBackup: (id) => ipcRenderer.invoke(CHANNELS.SYNC_RESTORE_CLOUD_BACKUP, id),
     exportAccount: () => ipcRenderer.invoke(CHANNELS.SYNC_EXPORT_ACCOUNT),
     deleteAccount: () => ipcRenderer.invoke(CHANNELS.SYNC_DELETE_ACCOUNT)
+  },
+  libraries: {
+    getCategories: () => ipcRenderer.invoke(CHANNELS.LIBRARIES_GET_CATEGORIES),
+    getItems: (category) => ipcRenderer.invoke(CHANNELS.LIBRARIES_GET_ITEMS, category),
+    pickAndUpload: (category) => ipcRenderer.invoke(CHANNELS.LIBRARIES_PICK_AND_UPLOAD, category)
   },
   onMenuCommand: (cb) => {
     const listener = (_event, command) => cb(command);

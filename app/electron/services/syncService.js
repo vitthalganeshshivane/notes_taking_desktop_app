@@ -240,6 +240,40 @@ export function createSyncService({ syncRepo, notesRepo, tokenStore }) {
       tokenStore.clearTokens();
       syncRepo.clearAccountState();
       return res;
+    },
+
+    async getLibraryCategories() {
+      return await withAuthRequest('/api/libraries/categories');
+    },
+
+    async getLibraryItems(category) {
+      return await withAuthRequest(`/api/libraries?category=${encodeURIComponent(category)}`);
+    },
+
+    async uploadLibrary({ category, rawJson }) {
+      const list = Array.isArray(rawJson?.libraryItems)
+        ? rawJson.libraryItems
+        : Array.isArray(rawJson?.library)
+          ? rawJson.library
+          : [];
+      if (list.length === 0) {
+        throw new Error('Selected file contains no Excalidraw library items');
+      }
+
+      // Upload in chunks of 40 items to respect Vercel serverless 4.5MB payload limit
+      let uploadedTotal = 0;
+      for (let i = 0; i < list.length; i += 40) {
+        const chunk = list.slice(i, i + 40);
+        const body = Array.isArray(rawJson?.libraryItems)
+          ? { category, libraryItems: chunk, replaceCategory: i === 0 }
+          : { category, library: chunk, replaceCategory: i === 0 };
+        const res = await withAuthRequest('/api/libraries/upload', {
+          method: 'POST',
+          body
+        });
+        uploadedTotal += res.uploadedCount || chunk.length;
+      }
+      return { category, uploadedCount: uploadedTotal };
     }
   };
 }

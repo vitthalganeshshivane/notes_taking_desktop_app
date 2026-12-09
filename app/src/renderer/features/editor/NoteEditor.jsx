@@ -19,8 +19,12 @@ import {
   Underline,
   Strikethrough,
   Code,
+  SquareCode,
   Link as LinkIcon,
   Highlighter,
+  Palette,
+  RemoveFormatting,
+  Minus,
   List,
   ListOrdered,
   CheckSquare,
@@ -30,6 +34,7 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  AlignJustify,
   Undo2,
   Redo2,
   Download,
@@ -62,6 +67,28 @@ export function NoteEditor() {
   const [newTagInput, setNewTagInput] = useState('');
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
+  const [colorMenuOpen, setColorMenuOpen] = useState(false);
+  const [highlightMenuOpen, setHighlightMenuOpen] = useState(false);
+
+  const TEXT_COLORS = [
+    { label: 'Default', value: null },
+    { label: 'Blue', value: '#007AFF' },
+    { label: 'Purple', value: '#AF52DE' },
+    { label: 'Pink', value: '#FF2D55' },
+    { label: 'Red', value: '#FF3B30' },
+    { label: 'Orange', value: '#FF9500' },
+    { label: 'Green', value: '#28CD41' },
+    { label: 'Gray', value: '#8E8E93' }
+  ];
+
+  const HIGHLIGHT_COLORS = [
+    { label: 'None', value: null },
+    { label: 'Yellow', value: '#FEF08A' },
+    { label: 'Green', value: '#BBF7D0' },
+    { label: 'Blue', value: '#BFDBFE' },
+    { label: 'Pink', value: '#FBCFE8' },
+    { label: 'Purple', value: '#DDD6FE' }
+  ];
 
   const saveTimerRef = useRef(null);
   const loadedNoteIdRef = useRef(null);
@@ -269,84 +296,206 @@ export function NoteEditor() {
             gap: 3,
             padding: '6px 16px',
             borderBottom: '1px solid var(--border-hairline)',
-            background: 'var(--bg-elevated)'
+            background: 'var(--bg-elevated)',
+            position: 'relative'
           }}
         >
-          <button className="bubble-btn" onClick={() => editor.chain().focus().undo().run()} title="Undo">
+          <button className="bubble-btn" onClick={() => editor.chain().focus().undo().run()} title="Undo (Ctrl+Z)">
             <Undo2 size={14} />
           </button>
-          <button className="bubble-btn" onClick={() => editor.chain().focus().redo().run()} title="Redo">
+          <button className="bubble-btn" onClick={() => editor.chain().focus().redo().run()} title="Redo (Ctrl+Y)">
             <Redo2 size={14} />
           </button>
           <div style={{ width: 1, height: 16, background: 'var(--border-hairline)', margin: '0 4px' }} />
+
+          <button
+            className={`bubble-btn ${editor.isActive('paragraph') ? 'is-active' : ''}`}
+            onClick={() => editor.chain().focus().setParagraph().run()}
+            title="Paragraph"
+          >
+            P
+          </button>
           {[1, 2, 3].map((lvl) => (
             <button
               key={lvl}
               className={`bubble-btn ${editor.isActive('heading', { level: lvl }) ? 'is-active' : ''}`}
               onClick={() => editor.chain().focus().toggleHeading({ level: lvl }).run()}
+              title={`Heading ${lvl}`}
             >
               H{lvl}
             </button>
           ))}
+          <div style={{ width: 1, height: 16, background: 'var(--border-hairline)', margin: '0 4px' }} />
+
           <button
             className={`bubble-btn ${editor.isActive('bold') ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().toggleBold().run()}
+            title="Bold (Ctrl+B)"
           >
             <Bold size={14} />
           </button>
           <button
             className={`bubble-btn ${editor.isActive('italic') ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().toggleItalic().run()}
+            title="Italic (Ctrl+I)"
           >
             <Italic size={14} />
           </button>
           <button
             className={`bubble-btn ${editor.isActive('underline') ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().toggleUnderline().run()}
+            title="Underline (Ctrl+U)"
           >
             <Underline size={14} />
           </button>
           <button
             className={`bubble-btn ${editor.isActive('strike') ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().toggleStrike().run()}
+            title="Strikethrough"
           >
             <Strikethrough size={14} />
           </button>
+
+          {/* Text Color Picker */}
+          <div style={{ position: 'relative' }}>
+            <button
+              className="bubble-btn"
+              onClick={() => {
+                setColorMenuOpen(!colorMenuOpen);
+                setHighlightMenuOpen(false);
+              }}
+              title="Text Color"
+            >
+              <Palette size={14} />
+            </button>
+            {colorMenuOpen && (
+              <div className="context-menu" style={{ position: 'absolute', left: 0, top: 30, minWidth: 140, display: 'flex', flexWrap: 'wrap', gap: 6, padding: 8 }}>
+                {TEXT_COLORS.map((c) => (
+                  <button
+                    key={c.label}
+                    title={c.label}
+                    onClick={() => {
+                      if (c.value) editor.chain().focus().setColor(c.value).run();
+                      else editor.chain().focus().unsetColor().run();
+                      setColorMenuOpen(false);
+                    }}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: '50%',
+                      background: c.value || 'var(--text-primary)',
+                      border: '1px solid var(--border-strong)'
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Highlight Color Picker */}
+          <div style={{ position: 'relative' }}>
+            <button
+              className={`bubble-btn ${editor.isActive('highlight') ? 'is-active' : ''}`}
+              onClick={() => {
+                setHighlightMenuOpen(!highlightMenuOpen);
+                setColorMenuOpen(false);
+              }}
+              title="Highlight Color"
+            >
+              <Highlighter size={14} />
+            </button>
+            {highlightMenuOpen && (
+              <div className="context-menu" style={{ position: 'absolute', left: 0, top: 30, minWidth: 140, display: 'flex', flexWrap: 'wrap', gap: 6, padding: 8 }}>
+                {HIGHLIGHT_COLORS.map((c) => (
+                  <button
+                    key={c.label}
+                    title={c.label}
+                    onClick={() => {
+                      if (c.value) editor.chain().focus().toggleHighlight({ color: c.value }).run();
+                      else editor.chain().focus().unsetHighlight().run();
+                      setHighlightMenuOpen(false);
+                    }}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: 6,
+                      background: c.value || 'transparent',
+                      border: '1px solid var(--border-strong)'
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
           <button
-            className={`bubble-btn ${editor.isActive('highlight') ? 'is-active' : ''}`}
-            onClick={() => editor.chain().focus().toggleHighlight().run()}
+            className={`bubble-btn ${editor.isActive('link') ? 'is-active' : ''}`}
+            onClick={() => {
+              setLinkUrl(editor.getAttributes('link').href || '');
+              setLinkPromptOpen(!linkPromptOpen);
+            }}
+            title="Insert / Edit Link"
           >
-            <Highlighter size={14} />
+            <LinkIcon size={14} />
           </button>
           <button
-            className={`bubble-btn ${editor.isActive('code') ? 'is-active' : ''}`}
-            onClick={() => editor.chain().focus().toggleCode().run()}
+            className="bubble-btn"
+            onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
+            title="Clear Formatting"
           >
-            <Code size={14} />
+            <RemoveFormatting size={14} />
           </button>
+
+          <div style={{ width: 1, height: 16, background: 'var(--border-hairline)', margin: '0 4px' }} />
+
           <button
             className={`bubble-btn ${editor.isActive('bulletList') ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().toggleBulletList().run()}
+            title="Bullet List"
           >
             <List size={14} />
           </button>
           <button
             className={`bubble-btn ${editor.isActive('orderedList') ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().toggleOrderedList().run()}
+            title="Numbered List"
           >
             <ListOrdered size={14} />
           </button>
           <button
             className={`bubble-btn ${editor.isActive('taskList') ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().toggleTaskList().run()}
+            title="Checklist"
           >
             <CheckSquare size={14} />
           </button>
           <button
             className={`bubble-btn ${editor.isActive('blockquote') ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().toggleBlockquote().run()}
+            title="Blockquote"
           >
             <Quote size={14} />
+          </button>
+          <button
+            className={`bubble-btn ${editor.isActive('code') ? 'is-active' : ''}`}
+            onClick={() => editor.chain().focus().toggleCode().run()}
+            title="Inline Code"
+          >
+            <Code size={14} />
+          </button>
+          <button
+            className={`bubble-btn ${editor.isActive('codeBlock') ? 'is-active' : ''}`}
+            onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+            title="Code Block"
+          >
+            <SquareCode size={14} />
+          </button>
+          <button
+            className="bubble-btn"
+            onClick={() => editor.chain().focus().setHorizontalRule().run()}
+            title="Horizontal Divider"
+          >
+            <Minus size={14} />
           </button>
           <button
             className="bubble-btn"
@@ -358,24 +507,48 @@ export function NoteEditor() {
           <button className="bubble-btn" onClick={handleInsertImage} title="Insert Image">
             <ImageIcon size={14} />
           </button>
+
+          <div style={{ width: 1, height: 16, background: 'var(--border-hairline)', margin: '0 4px' }} />
+
           <button
             className={`bubble-btn ${editor.isActive({ textAlign: 'left' }) ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().setTextAlign('left').run()}
+            title="Align Left"
           >
             <AlignLeft size={14} />
           </button>
           <button
             className={`bubble-btn ${editor.isActive({ textAlign: 'center' }) ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().setTextAlign('center').run()}
+            title="Align Center"
           >
             <AlignCenter size={14} />
           </button>
           <button
             className={`bubble-btn ${editor.isActive({ textAlign: 'right' }) ? 'is-active' : ''}`}
             onClick={() => editor.chain().focus().setTextAlign('right').run()}
+            title="Align Right"
           >
             <AlignRight size={14} />
           </button>
+          <button
+            className={`bubble-btn ${editor.isActive({ textAlign: 'justify' }) ? 'is-active' : ''}`}
+            onClick={() => editor.chain().focus().setTextAlign('justify').run()}
+            title="Justify"
+          >
+            <AlignJustify size={14} />
+          </button>
+
+          {editor.isActive('table') && (
+            <>
+              <div style={{ width: 1, height: 16, background: 'var(--border-hairline)', margin: '0 4px' }} />
+              <button className="toolbar-btn" style={{ height: 24, fontSize: 11 }} onClick={() => editor.chain().focus().addRowAfter().run()}>+Row</button>
+              <button className="toolbar-btn" style={{ height: 24, fontSize: 11 }} onClick={() => editor.chain().focus().addColumnAfter().run()}>+Col</button>
+              <button className="toolbar-btn" style={{ height: 24, fontSize: 11 }} onClick={() => editor.chain().focus().deleteRow().run()}>-Row</button>
+              <button className="toolbar-btn" style={{ height: 24, fontSize: 11 }} onClick={() => editor.chain().focus().deleteColumn().run()}>-Col</button>
+              <button className="toolbar-btn" style={{ height: 24, fontSize: 11, color: 'var(--danger)' }} onClick={() => editor.chain().focus().deleteTable().run()}>Del Table</button>
+            </>
+          )}
         </div>
       )}
 

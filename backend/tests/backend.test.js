@@ -40,6 +40,11 @@ function createInMemoryMongoDb() {
         const doc = arr.find((d) => matches(d, query));
         if (doc && update.$set) Object.assign(doc, update.$set);
       },
+      async updateMany(query, update) {
+        for (const doc of arr) {
+          if (matches(doc, query) && update.$set) Object.assign(doc, update.$set);
+        }
+      },
       async findOneAndUpdate(query, update) {
         const doc = arr.find((d) => matches(d, query));
         if (!doc) return null;
@@ -308,5 +313,90 @@ describe('Standalone Express Backend API', () => {
     });
     const itemsData = await itemsRes.json();
     assert.equal(itemsData.items.length, 1);
+  });
+
+  it('supports Veyron SMTP Email OTP account password reset and vault DEK recovery', async () => {
+    // Configure mock Veyron env and stub global fetch
+    process.env.VEYRON_API_KEY = 'vsg_live_test';
+    process.env.SMTP_USER = 'test@gmail.com';
+    process.env.SMTP_PASS = 'app-pass';
+    const { env } = await import('../src/config/env.js');
+    env.VEYRON_API_KEY = 'vsg_live_test';
+    env.SMTP_USER = 'test@gmail.com';
+    env.SMTP_PASS = 'app-pass';
+
+    let capturedOtp = null;
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async (url, opts) => {
+      if (String(url).includes('veyron')) {
+        const body = JSON.parse(opts.body);
+        const match = /(\d{6})/.exec(body.subject);
+        capturedOtp = match?.[1];
+        return new Response(JSON.stringify({ jobId: 'job-1' }), { status: 200 });
+      }
+      return origFetch(url, opts);
+    };
+
+    try {
+      const signup = await fetch(`${baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'otp@example.com', password: 'oldpassword1', displayName: 'OTP' })
+      });
+      const { accessToken } = await signup.json();
+
+      // 1. Escrow vault DEK
+      const dekHex = 'a'.repeat(64);
+      const escrowRes = await fetch(`${baseUrl}/api/vault/escrow`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ dekHex, passwordSalt: '1234567890abcdef', wrappedDekByPassword: '{"v":1,"iv":"00","tag":"00","ct":"00"}' })
+      });
+      assert.equal(escrowRes.status, 200);
+
+      // 2. Request vault recovery OTP
+      const otpVaultReq = await fetch(`${baseUrl}/api/auth/otp/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'otp@example.com', purpose: 'vault_password_reset' })
+      });
+      assert.equal(otpVaultReq.status, 200);
+      assert.ok(capturedOtp);
+
+      // 3. Recover DEK with OTP
+      const recoverRes = await fetch(`${baseUrl}/api/vault/recover`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ otp: capturedOtp })
+      });
+      assert.equal(recoverRes.status, 200);
+      const recoverData = await recoverRes.json();
+      assert.equal(recoverData.dekHex, dekHex);
+
+      // 4. Request account password reset OTP & reset password
+      const otpAccReq = await fetch(`${baseUrl}/api/auth/otp/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'otp@example.com', purpose: 'account_password_reset' })
+      });
+      assert.equal(otpAccReq.status, 200);
+
+      const resetRes = await fetch(`${baseUrl}/api/auth/password/reset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'otp@example.com', otp: capturedOtp, newPassword: 'newpassword123' })
+      });
+      assert.equal(resetRes.status, 200);
+
+      // 5. Login with new password
+      const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'otp@example.com', password: 'newpassword123' })
+      });
+      assert.equal(loginRes.status, 200);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

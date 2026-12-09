@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Palette, HardDrive, Cloud, RefreshCw, AlertTriangle, Download, Upload, Trash2 } from 'lucide-react';
+import { X, Palette, HardDrive, Cloud, RefreshCw, AlertTriangle, Download, Upload, Trash2, Lock } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore.js';
 
 export function SettingsModal() {
@@ -15,10 +15,21 @@ export function SettingsModal() {
   const loadNotes = useAppStore((s) => s.loadNotes);
   const loadFolders = useAppStore((s) => s.loadFolders);
   const showToast = useAppStore((s) => s.showToast);
+  const vaultStatus = useAppStore((s) => s.vaultStatus);
+  const refreshVaultStatus = useAppStore((s) => s.refreshVaultStatus);
+  const unlockVault = useAppStore((s) => s.unlockVault);
+  const lockVault = useAppStore((s) => s.lockVault);
 
   const [backups, setBackups] = useState([]);
   const [confirmRestoreId, setConfirmRestoreId] = useState(null);
-  const [authMode, setAuthMode] = useState('login');
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'forgot'
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [vaultPasswordInput, setVaultPasswordInput] = useState('');
+  const [vaultRecoverMode, setVaultRecoverMode] = useState(false);
+  const [vaultOtpCode, setVaultOtpCode] = useState('');
+  const [vaultNewPass, setVaultNewPass] = useState('');
+  const [vaultMsg, setVaultMsg] = useState('');
   const [serverUrl, setServerUrl] = useState(preferences.syncServerUrl || 'https://notestakingdesktopapp.vercel.app');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -331,21 +342,28 @@ export function SettingsModal() {
                     <button
                       type="button"
                       className={authMode === 'login' ? 'btn-primary' : 'btn-secondary'}
-                      onClick={() => setAuthMode('login')}
+                      onClick={() => { setAuthMode('login'); setAuthError(''); }}
                     >
                       Sign In
                     </button>
                     <button
                       type="button"
                       className={authMode === 'signup' ? 'btn-primary' : 'btn-secondary'}
-                      onClick={() => setAuthMode('signup')}
+                      onClick={() => { setAuthMode('signup'); setAuthError(''); }}
                     >
                       Create Account
+                    </button>
+                    <button
+                      type="button"
+                      className={authMode === 'forgot' ? 'btn-primary' : 'btn-secondary'}
+                      onClick={() => { setAuthMode('forgot'); setOtpSent(false); setAuthError(''); }}
+                    >
+                      Forgot Password
                     </button>
                   </div>
 
                   <input
-                    placeholder="Backend Server URL (e.g. http://localhost:4000)"
+                    placeholder="Backend Server URL (e.g. https://notestakingdesktopapp.vercel.app)"
                     value={serverUrl}
                     onChange={(e) => setServerUrl(e.target.value)}
                     required
@@ -382,24 +400,116 @@ export function SettingsModal() {
                       background: 'var(--bg-input)'
                     }}
                   />
-                  <input
-                    type="password"
-                    placeholder="Password (min 8 characters)"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    minLength={8}
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: 8,
-                      border: '1px solid var(--border-strong)',
-                      background: 'var(--bg-input)'
-                    }}
-                  />
-                  {authError && <div style={{ color: 'var(--danger)', fontSize: 12.5 }}>{authError}</div>}
-                  <button type="submit" className="btn-primary" disabled={authBusy}>
-                    {authBusy ? 'Connecting...' : authMode === 'signup' ? 'Create Account & Sync Local Notes' : 'Sign In & Sync'}
-                  </button>
+
+                  {authMode === 'forgot' ? (
+                    <>
+                      {!otpSent ? (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          disabled={authBusy || !email}
+                          onClick={async () => {
+                            setAuthBusy(true);
+                            setAuthError('');
+                            try {
+                              await window.electronAPI.vault.requestOtp({
+                                serverUrl,
+                                email,
+                                purpose: 'account_password_reset'
+                              });
+                              setOtpSent(true);
+                              showToast('OTP sent to your email');
+                            } catch (err) {
+                              setAuthError(err.message);
+                            } finally {
+                              setAuthBusy(false);
+                            }
+                          }}
+                        >
+                          {authBusy ? 'Sending OTP...' : 'Send Email OTP'}
+                        </button>
+                      ) : (
+                        <>
+                          <input
+                            placeholder="6-digit Email OTP"
+                            value={otpCode}
+                            onChange={(e) => setOtpCode(e.target.value)}
+                            maxLength={6}
+                            required
+                            style={{
+                              padding: '8px 10px',
+                              borderRadius: 8,
+                              border: '1px solid var(--border-strong)',
+                              background: 'var(--bg-input)'
+                            }}
+                          />
+                          <input
+                            type="password"
+                            placeholder="New Account Password (min 8 chars)"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            minLength={8}
+                            required
+                            style={{
+                              padding: '8px 10px',
+                              borderRadius: 8,
+                              border: '1px solid var(--border-strong)',
+                              background: 'var(--bg-input)'
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={authBusy}
+                            onClick={async () => {
+                              setAuthBusy(true);
+                              setAuthError('');
+                              try {
+                                await window.electronAPI.vault.resetAccountPassword({
+                                  serverUrl,
+                                  email,
+                                  otp: otpCode,
+                                  newPassword: password
+                                });
+                                showToast('Account password reset! You can sign in now.');
+                                setAuthMode('login');
+                                setOtpSent(false);
+                                setOtpCode('');
+                              } catch (err) {
+                                setAuthError(err.message);
+                              } finally {
+                                setAuthBusy(false);
+                              }
+                            }}
+                          >
+                            {authBusy ? 'Resetting...' : 'Verify OTP & Reset Password'}
+                          </button>
+                        </>
+                      )}
+                      {authError && <div style={{ color: 'var(--danger)', fontSize: 12.5 }}>{authError}</div>}
+                    </>
+                  ) : (
+                    <>
+                      <input
+                        type="password"
+                        placeholder="Password (min 8 characters)"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        minLength={8}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 8,
+                          border: '1px solid var(--border-strong)',
+                          background: 'var(--bg-input)'
+                        }}
+                      />
+                      {authError && <div style={{ color: 'var(--danger)', fontSize: 12.5 }}>{authError}</div>}
+                      <button type="submit" className="btn-primary" disabled={authBusy}>
+                        {authBusy ? 'Connecting...' : authMode === 'signup' ? 'Create Account & Sync Local Notes' : 'Sign In & Sync'}
+                      </button>
+                    </>
+                  )}
                 </form>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -563,6 +673,173 @@ export function SettingsModal() {
                   </div>
                 </div>
               )}
+
+              {/* Vault Encryption & Email OTP Recovery Section */}
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: 14,
+                  borderRadius: 12,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-hairline)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+                  <Lock size={15} style={{ color: 'var(--accent)' }} />
+                  <span>Encrypted Files Vault (AES-256-GCM)</span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  Status: {!vaultStatus.configured ? 'Not Configured' : vaultStatus.unlocked ? 'Unlocked' : 'Locked'}
+                </div>
+
+                {!vaultStatus.configured ? (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="password"
+                      placeholder="Set Vault Password (min 6 chars)"
+                      value={vaultPasswordInput}
+                      onChange={(e) => setVaultPasswordInput(e.target.value)}
+                      style={{
+                        flex: 1,
+                        padding: '7px 10px',
+                        borderRadius: 8,
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--bg-input)'
+                      }}
+                    />
+                    <button
+                      className="btn-primary"
+                      onClick={async () => {
+                        setVaultMsg('');
+                        try {
+                          await window.electronAPI.vault.setup(vaultPasswordInput);
+                          await refreshVaultStatus();
+                          setVaultPasswordInput('');
+                          showToast('Encryption Vault created!');
+                        } catch (err) {
+                          setVaultMsg(err.message);
+                        }
+                      }}
+                    >
+                      Enable Vault
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {vaultStatus.unlocked ? (
+                        <button className="btn-secondary" onClick={lockVault}>
+                          Lock Vault Now
+                        </button>
+                      ) : (
+                        <>
+                          <input
+                            type="password"
+                            placeholder="Vault Password"
+                            value={vaultPasswordInput}
+                            onChange={(e) => setVaultPasswordInput(e.target.value)}
+                            style={{
+                              flex: 1,
+                              padding: '7px 10px',
+                              borderRadius: 8,
+                              border: '1px solid var(--border-strong)',
+                              background: 'var(--bg-input)'
+                            }}
+                          />
+                          <button
+                            className="btn-primary"
+                            onClick={async () => {
+                              setVaultMsg('');
+                              try {
+                                await unlockVault(vaultPasswordInput);
+                                setVaultPasswordInput('');
+                              } catch (err) {
+                                setVaultMsg(err.message);
+                              }
+                            }}
+                          >
+                            Unlock Vault
+                          </button>
+                        </>
+                      )}
+
+                      {syncStatus.connected && (
+                        <button
+                          className="btn-secondary"
+                          onClick={async () => {
+                            setVaultMsg('');
+                            setVaultRecoverMode(true);
+                            try {
+                              await window.electronAPI.vault.requestOtp({ purpose: 'vault_password_reset' });
+                              showToast(`Recovery OTP sent to ${syncStatus.account?.email}`);
+                            } catch (err) {
+                              setVaultMsg(err.message);
+                            }
+                          }}
+                        >
+                          Forgot Vault Password? Send Email OTP
+                        </button>
+                      )}
+                    </div>
+
+                    {vaultRecoverMode && syncStatus.connected && (
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                        <input
+                          placeholder="6-digit Email OTP"
+                          value={vaultOtpCode}
+                          onChange={(e) => setVaultOtpCode(e.target.value)}
+                          maxLength={6}
+                          style={{
+                            width: 140,
+                            padding: '7px 10px',
+                            borderRadius: 8,
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--bg-input)'
+                          }}
+                        />
+                        <input
+                          type="password"
+                          placeholder="New Vault Password (min 6 chars)"
+                          value={vaultNewPass}
+                          onChange={(e) => setVaultNewPass(e.target.value)}
+                          style={{
+                            flex: 1,
+                            padding: '7px 10px',
+                            borderRadius: 8,
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--bg-input)'
+                          }}
+                        />
+                        <button
+                          className="btn-primary"
+                          onClick={async () => {
+                            setVaultMsg('');
+                            try {
+                              await window.electronAPI.vault.recoverWithOtp({
+                                otp: vaultOtpCode,
+                                newPassword: vaultNewPass
+                              });
+                              await refreshVaultStatus();
+                              setVaultRecoverMode(false);
+                              setVaultOtpCode('');
+                              setVaultNewPass('');
+                              showToast('Vault password reset & unlocked!');
+                            } catch (err) {
+                              setVaultMsg(err.message);
+                            }
+                          }}
+                        >
+                          Verify OTP & Reset
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+                {vaultMsg && <div style={{ color: 'var(--danger)', fontSize: 12 }}>{vaultMsg}</div>}
+              </div>
             </>
           )}
         </div>

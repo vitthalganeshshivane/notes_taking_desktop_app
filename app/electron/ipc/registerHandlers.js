@@ -33,6 +33,7 @@ export function registerIpcHandlers({
   backupsRepo,
   syncRepo,
   syncService,
+  cryptoService,
   attachmentsDir
 }) {
   fs.mkdirSync(attachmentsDir, { recursive: true });
@@ -64,12 +65,33 @@ export function registerIpcHandlers({
       counts: notesRepo.getCounts()
     };
   });
-  ipcMain.handle(IPC_CHANNELS.NOTES_GET, (_e, id) => notesRepo.getById(uuidSchema.parse(id)));
+  ipcMain.handle(IPC_CHANNELS.NOTES_GET, (_e, id) => {
+    const note = notesRepo.getById(uuidSchema.parse(id));
+    if (!note || !note.is_encrypted) return note;
+    if (!cryptoService?.isUnlocked()) {
+      return { ...note, content_json: '{}', content_text: '', locked: true };
+    }
+    return {
+      ...note,
+      content_json: cryptoService.decryptString(note.content_json),
+      locked: false
+    };
+  });
   ipcMain.handle(IPC_CHANNELS.NOTES_CREATE, (_e, payload) => notesRepo.create(noteCreateSchema.parse(payload || {})));
   ipcMain.handle(IPC_CHANNELS.NOTES_UPDATE, (_e, payload) => {
     const parsed = noteUpdateSchema.parse(payload);
     const { id, ...patch } = parsed;
-    return notesRepo.update(id, patch);
+    const existing = notesRepo.getById(id);
+    if (existing?.is_encrypted && patch.contentJson !== undefined) {
+      if (!cryptoService?.isUnlocked()) throw new Error('Vault is locked');
+      patch.contentJson = cryptoService.encryptString(patch.contentJson);
+      patch.contentText = '[Encrypted Note]';
+    }
+    const updated = notesRepo.update(id, patch);
+    if (updated?.is_encrypted && cryptoService?.isUnlocked()) {
+      return { ...updated, content_json: cryptoService.decryptString(updated.content_json), locked: false };
+    }
+    return updated;
   });
   ipcMain.handle(IPC_CHANNELS.NOTES_SOFT_DELETE, (_e, id) => notesRepo.softDelete(uuidSchema.parse(id)));
   ipcMain.handle(IPC_CHANNELS.NOTES_RESTORE, (_e, id) => notesRepo.restore(uuidSchema.parse(id)));
@@ -80,13 +102,33 @@ export function registerIpcHandlers({
   ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_LIST, (_e, filter) =>
     whiteboardsRepo.list(whiteboardListFilterSchema.parse(filter || {}))
   );
-  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_GET, (_e, id) => whiteboardsRepo.getById(uuidSchema.parse(id)));
+  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_GET, (_e, id) => {
+    const wb = whiteboardsRepo.getById(uuidSchema.parse(id));
+    if (!wb || !wb.is_encrypted) return wb;
+    if (!cryptoService?.isUnlocked()) {
+      return { ...wb, scene_json: '{}', locked: true };
+    }
+    return {
+      ...wb,
+      scene_json: cryptoService.decryptString(wb.scene_json),
+      locked: false
+    };
+  });
   ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_CREATE, (_e, payload) =>
     whiteboardsRepo.create(whiteboardCreateSchema.parse(payload || {}))
   );
   ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_UPDATE, (_e, payload) => {
     const { id, ...patch } = whiteboardUpdateSchema.parse(payload);
-    return whiteboardsRepo.update(id, patch);
+    const existing = whiteboardsRepo.getById(id);
+    if (existing?.is_encrypted && patch.sceneJson !== undefined) {
+      if (!cryptoService?.isUnlocked()) throw new Error('Vault is locked');
+      patch.sceneJson = cryptoService.encryptString(patch.sceneJson);
+    }
+    const updated = whiteboardsRepo.update(id, patch);
+    if (updated?.is_encrypted && cryptoService?.isUnlocked()) {
+      return { ...updated, scene_json: cryptoService.decryptString(updated.scene_json), locked: false };
+    }
+    return updated;
   });
   ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_SOFT_DELETE, (_e, id) => whiteboardsRepo.softDelete(uuidSchema.parse(id)));
   ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_RESTORE, (_e, id) => whiteboardsRepo.restore(uuidSchema.parse(id)));
@@ -284,5 +326,75 @@ export function registerIpcHandlers({
     const rawJson = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
     const result = await syncService.uploadLibrary({ category: category.trim(), rawJson });
     return { canceled: false, ...result };
+  });
+
+  // Vault Encryption & Email OTP Recovery
+  ipcMain.handle(IPC_CHANNELS.VAULT_GET_STATUS, () => cryptoService.getStatus());
+  ipcMain.handle(IPC_CHANNELS.VAULT_SETUP, async (_e, password) => {
+    const res = cryptoService.setupVault(password);
+    try {
+      await syncService.uploadVaultEscrow(res);
+    } catch {
+      // Offline local setup still succeeds; escrow can be synced when signed in
+    }
+    return cryptoService.getStatus();
+  });
+  ipcMain.handle(IPC_CHANNELS.VAULT_UNLOCK, (_e, password) => {
+    cryptoService.unlockVault(password);
+    return cryptoService.getStatus();
+  });
+  ipcMain.handle(IPC_CHANNELS.VAULT_LOCK, () => {
+    cryptoService.lockVault();
+    return cryptoService.getStatus();
+  });
+  ipcMain.handle(IPC_CHANNELS.VAULT_TOGGLE_ITEM_LOCK, (_e, { type, id, encrypt }) => {
+    if (!cryptoService.isUnlocked()) throw new Error('Unlock your vault first');
+    const safeId = uuidSchema.parse(id);
+    if (type === 'note') {
+      const note = notesRepo.getById(safeId);
+      if (!note) throw new Error('Note not found');
+      if (encrypt && !note.is_encrypted) {
+        return notesRepo.update(safeId, {
+          contentJson: cryptoService.encryptString(note.content_json),
+          contentText: '[Encrypted Note]',
+          isEncrypted: true
+        });
+      }
+      if (!encrypt && note.is_encrypted) {
+        const plainJson = cryptoService.decryptString(note.content_json);
+        return notesRepo.update(safeId, {
+          contentJson: plainJson,
+          contentText: '',
+          isEncrypted: false
+        });
+      }
+      return note;
+    }
+    if (type === 'whiteboard') {
+      const wb = whiteboardsRepo.getById(safeId);
+      if (!wb) throw new Error('Whiteboard not found');
+      if (encrypt && !wb.is_encrypted) {
+        return whiteboardsRepo.update(safeId, {
+          sceneJson: cryptoService.encryptString(wb.scene_json),
+          isEncrypted: true
+        });
+      }
+      if (!encrypt && wb.is_encrypted) {
+        return whiteboardsRepo.update(safeId, {
+          sceneJson: cryptoService.decryptString(wb.scene_json),
+          isEncrypted: false
+        });
+      }
+      return wb;
+    }
+    throw new Error('Invalid item type');
+  });
+  ipcMain.handle(IPC_CHANNELS.AUTH_REQUEST_OTP, (_e, payload) => syncService.requestOtp(payload));
+  ipcMain.handle(IPC_CHANNELS.AUTH_RESET_PASSWORD, (_e, payload) => syncService.resetAccountPassword(payload));
+  ipcMain.handle(IPC_CHANNELS.VAULT_RECOVER_WITH_OTP, async (_e, { otp, newPassword }) => {
+    const { dekHex } = await syncService.recoverVaultWithOtp(otp);
+    const rewrapped = cryptoService.resetVaultPasswordWithDek(dekHex, newPassword);
+    await syncService.uploadVaultEscrow(rewrapped);
+    return cryptoService.getStatus();
   });
 }

@@ -12,6 +12,7 @@ import { createBackupsRepo } from '../database/repositories/backupsRepo.js';
 import { createSyncRepo } from '../database/repositories/syncRepo.js';
 import { createTokenStore } from './services/tokenStore.js';
 import { createSyncService } from './services/syncService.js';
+import { createCryptoService } from './services/cryptoService.js';
 import { createWindowManager } from './window/windowManager.js';
 import { registerIpcHandlers } from './ipc/registerHandlers.js';
 
@@ -103,6 +104,7 @@ app.whenReady().then(() => {
   const syncRepo = createSyncRepo(db);
   const tokenStore = createTokenStore(userDataDir);
   const syncService = createSyncService({ syncRepo, notesRepo, tokenStore });
+  const cryptoService = createCryptoService(db);
 
   seedInitialWelcomeNote(notesRepo, foldersRepo);
 
@@ -125,6 +127,7 @@ app.whenReady().then(() => {
     backupsRepo,
     syncRepo,
     syncService,
+    cryptoService,
     attachmentsDir
   });
 

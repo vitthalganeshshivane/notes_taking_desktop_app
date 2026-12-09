@@ -35,8 +35,9 @@ export function createSyncRepo(db) {
     countPendingLocalRecords() {
       const notes = db.prepare('SELECT COUNT(*) AS c FROM notes WHERE cloud_revision = 0 AND deleted_at IS NULL').get().c;
       const folders = db.prepare('SELECT COUNT(*) AS c FROM folders WHERE cloud_revision = 0 AND deleted_at IS NULL').get().c;
+      const whiteboards = db.prepare('SELECT COUNT(*) AS c FROM whiteboards WHERE cloud_revision = 0 AND deleted_at IS NULL').get().c;
       const queued = db.prepare('SELECT COUNT(*) AS c FROM sync_queue').get().c;
-      return { unsyncedNotes: notes, unsyncedFolders: folders, queuedCount: queued };
+      return { unsyncedNotes: notes, unsyncedFolders: folders, unsyncedWhiteboards: whiteboards, queuedCount: queued };
     },
 
     enqueueAllUnsyncedLocalRecords() {
@@ -44,6 +45,7 @@ export function createSyncRepo(db) {
       return runTransaction(db, () => {
         const folders = db.prepare('SELECT * FROM folders WHERE cloud_revision = 0').all();
         const notes = db.prepare('SELECT * FROM notes WHERE cloud_revision = 0').all();
+        const whiteboards = db.prepare('SELECT * FROM whiteboards WHERE cloud_revision = 0').all();
 
         const insertQueue = db.prepare(`
           INSERT INTO sync_queue (entity_type, entity_id, operation, payload_json, idempotency_key, created_at, updated_at)
@@ -65,6 +67,13 @@ export function createSyncRepo(db) {
             count++;
           }
         }
+        for (const w of whiteboards) {
+          const already = db.prepare("SELECT 1 FROM sync_queue WHERE entity_type = 'whiteboard' AND entity_id = ?").get(w.id);
+          if (!already) {
+            insertQueue.run('whiteboard', w.id, JSON.stringify(w), crypto.randomUUID(), now, now);
+            count++;
+          }
+        }
         return count;
       });
     },
@@ -81,6 +90,8 @@ export function createSyncRepo(db) {
             db.prepare('UPDATE notes SET cloud_revision = ? WHERE id = ?').run(newCloudRevision, entityId);
           } else if (entityType === 'folder') {
             db.prepare('UPDATE folders SET cloud_revision = ? WHERE id = ?').run(newCloudRevision, entityId);
+          } else if (entityType === 'whiteboard') {
+            db.prepare('UPDATE whiteboards SET cloud_revision = ? WHERE id = ?').run(newCloudRevision, entityId);
           }
         }
       });
@@ -179,6 +190,29 @@ export function createSyncRepo(db) {
           doc.isPinned ? 1 : 0,
           doc.isFavorite ? 1 : 0,
           doc.isArchived ? 1 : 0,
+          doc.createdAt,
+          doc.updatedAt,
+          doc.deletedAt || null,
+          doc.revision
+        );
+      } else if (entityType === 'whiteboard') {
+        db.prepare(`
+          INSERT INTO whiteboards (id, title, scene_json, is_pinned, is_favorite, created_at, updated_at, deleted_at, local_revision, cloud_revision)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title,
+            scene_json = excluded.scene_json,
+            is_pinned = excluded.is_pinned,
+            is_favorite = excluded.is_favorite,
+            updated_at = excluded.updated_at,
+            deleted_at = excluded.deleted_at,
+            cloud_revision = excluded.cloud_revision
+        `).run(
+          doc._id,
+          doc.title || 'Untitled Whiteboard',
+          doc.sceneJson || '{"elements":[],"appState":{},"files":{}}',
+          doc.isPinned ? 1 : 0,
+          doc.isFavorite ? 1 : 0,
           doc.createdAt,
           doc.updatedAt,
           doc.deletedAt || null,

@@ -32,6 +32,7 @@ export function createBackupsRepo(db, backupDir) {
         type,
         folders: db.prepare('SELECT * FROM folders').all(),
         notes: db.prepare('SELECT * FROM notes').all(),
+        whiteboards: db.prepare('SELECT * FROM whiteboards').all(),
         tags: db.prepare('SELECT * FROM tags').all(),
         noteTags: db.prepare('SELECT * FROM note_tags').all(),
         preferences: db.prepare('SELECT * FROM preferences').all()
@@ -97,6 +98,7 @@ export function createBackupsRepo(db, backupDir) {
       runTransaction(db, () => {
         db.prepare('DELETE FROM note_tags').run();
         db.prepare('DELETE FROM notes').run();
+        db.prepare('DELETE FROM whiteboards').run();
         db.prepare('DELETE FROM folders').run();
         db.prepare('DELETE FROM tags').run();
 
@@ -133,6 +135,17 @@ export function createBackupsRepo(db, backupDir) {
         const insertNoteTag = db.prepare('INSERT OR IGNORE INTO note_tags (note_id, tag_id, created_at) VALUES (?, ?, ?)');
         for (const nt of (snapshot.noteTags || [])) {
           insertNoteTag.run(nt.note_id, nt.tag_id, nt.created_at || new Date().toISOString());
+        }
+
+        const insertWhiteboard = db.prepare(`
+          INSERT INTO whiteboards (id, title, scene_json, is_pinned, is_favorite, created_at, updated_at, deleted_at, local_revision, cloud_revision)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const w of (snapshot.whiteboards || [])) {
+          insertWhiteboard.run(
+            w.id, w.title || '', w.scene_json, w.is_pinned ? 1 : 0, w.is_favorite ? 1 : 0,
+            w.created_at, w.updated_at, w.deleted_at || null, w.local_revision || 1, w.cloud_revision || 0
+          );
         }
       });
 

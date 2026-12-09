@@ -19,7 +19,7 @@ export function SettingsModal() {
   const [backups, setBackups] = useState([]);
   const [confirmRestoreId, setConfirmRestoreId] = useState(null);
   const [authMode, setAuthMode] = useState('login');
-  const [serverUrl, setServerUrl] = useState(preferences.syncServerUrl || 'http://localhost:4000');
+  const [serverUrl, setServerUrl] = useState(preferences.syncServerUrl || 'https://notestakingdesktopapp.vercel.app');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -114,7 +114,7 @@ export function SettingsModal() {
               className={`toolbar-btn ${settingsTab === 'sync' ? 'is-active' : ''}`}
               onClick={() => openSettings('sync')}
             >
-              <Cloud size={14} /> Cloud Sync
+              <Cloud size={14} /> Profile & Sync
             </button>
           </div>
           <button className="bubble-btn" onClick={closeSettings} aria-label="Close Settings">
@@ -405,20 +405,45 @@ export function SettingsModal() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div
                     style={{
-                      padding: 12,
-                      borderRadius: 10,
+                      padding: 14,
+                      borderRadius: 12,
                       background: 'var(--bg-elevated)',
                       border: '1px solid var(--border-hairline)',
                       display: 'flex',
                       justifyContent: 'space-between',
-                      alignItems: 'center'
+                      alignItems: 'center',
+                      gap: 12
                     }}
                   >
-                    <div>
-                      <div style={{ fontWeight: 600 }}>{syncStatus.account?.email}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                        Cursor: {syncStatus.account?.last_sync_cursor ?? 0} · Queued: {syncStatus.pending.queuedCount} ·
-                        {syncStatus.secureStorageAvailable ? ' OS Keychain Protected' : ' Session Memory Only'}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div
+                        style={{
+                          width: 42,
+                          height: 42,
+                          borderRadius: '50%',
+                          background: 'var(--accent)',
+                          color: '#fff',
+                          fontSize: 16,
+                          fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0
+                        }}
+                      >
+                        {(syncStatus.account?.display_name || syncStatus.account?.email || 'U').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 15 }}>
+                          {syncStatus.account?.display_name || syncStatus.account?.email?.split('@')[0]}
+                        </div>
+                        <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                          {syncStatus.account?.email}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)', marginTop: 2 }}>
+                          Server: {syncStatus.account?.server_url} · Cursor: {syncStatus.account?.last_sync_cursor ?? 0} · Queued: {syncStatus.pending.queuedCount} ·{' '}
+                          {syncStatus.secureStorageAvailable ? 'OS Keychain Protected' : 'Session Memory Only'}
+                        </div>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>

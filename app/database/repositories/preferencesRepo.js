@@ -10,7 +10,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   autoBackupEnabled: true,
   launchAtStartup: false,
   minimizeToTray: true,
-  syncServerUrl: 'http://localhost:4000'
+  syncServerUrl: 'https://notestakingdesktopapp.vercel.app'
 });
 
 export function createPreferencesRepo(db) {

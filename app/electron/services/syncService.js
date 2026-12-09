@@ -274,6 +274,42 @@ export function createSyncService({ syncRepo, notesRepo, tokenStore }) {
         uploadedTotal += res.uploadedCount || chunk.length;
       }
       return { category, uploadedCount: uploadedTotal };
+    },
+
+    async requestOtp({ serverUrl, email, purpose }) {
+      const account = syncRepo.getAccountState();
+      const targetUrl = serverUrl || account?.server_url;
+      const targetEmail = email || account?.email;
+      if (!targetUrl || !targetEmail) {
+        throw new Error('Server URL and email are required to send OTP');
+      }
+      return await request(targetUrl, '/api/auth/otp/request', {
+        method: 'POST',
+        body: { email: targetEmail, purpose }
+      });
+    },
+
+    async resetAccountPassword({ serverUrl, email, otp, newPassword }) {
+      return await request(serverUrl, '/api/auth/password/reset', {
+        method: 'POST',
+        body: { email, otp, newPassword }
+      });
+    },
+
+    async uploadVaultEscrow({ dekHex, passwordSalt, wrappedDekByPassword }) {
+      const account = syncRepo.getAccountState();
+      if (!account?.user_id) return { skipped: true };
+      return await withAuthRequest('/api/vault/escrow', {
+        method: 'POST',
+        body: { dekHex, passwordSalt, wrappedDekByPassword }
+      });
+    },
+
+    async recoverVaultWithOtp(otp) {
+      return await withAuthRequest('/api/vault/recover', {
+        method: 'POST',
+        body: { otp }
+      });
     }
   };
 }

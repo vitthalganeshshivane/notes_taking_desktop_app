@@ -65,7 +65,16 @@ const CHANNELS = {
 
   LIBRARIES_GET_CATEGORIES: 'libraries:getCategories',
   LIBRARIES_GET_ITEMS: 'libraries:getItems',
-  LIBRARIES_PICK_AND_UPLOAD: 'libraries:pickAndUpload'
+  LIBRARIES_PICK_AND_UPLOAD: 'libraries:pickAndUpload',
+
+  VAULT_GET_STATUS: 'vault:getStatus',
+  VAULT_SETUP: 'vault:setup',
+  VAULT_UNLOCK: 'vault:unlock',
+  VAULT_LOCK: 'vault:lock',
+  VAULT_TOGGLE_ITEM_LOCK: 'vault:toggleItemLock',
+  VAULT_RECOVER_WITH_OTP: 'vault:recoverWithOtp',
+  AUTH_REQUEST_OTP: 'auth:requestOtp',
+  AUTH_RESET_PASSWORD: 'auth:resetPassword'
 };
 
 const api = {
@@ -151,6 +160,16 @@ const api = {
     getCategories: () => ipcRenderer.invoke(CHANNELS.LIBRARIES_GET_CATEGORIES),
     getItems: (category) => ipcRenderer.invoke(CHANNELS.LIBRARIES_GET_ITEMS, category),
     pickAndUpload: (category) => ipcRenderer.invoke(CHANNELS.LIBRARIES_PICK_AND_UPLOAD, category)
+  },
+  vault: {
+    getStatus: () => ipcRenderer.invoke(CHANNELS.VAULT_GET_STATUS),
+    setup: (password) => ipcRenderer.invoke(CHANNELS.VAULT_SETUP, password),
+    unlock: (password) => ipcRenderer.invoke(CHANNELS.VAULT_UNLOCK, password),
+    lock: () => ipcRenderer.invoke(CHANNELS.VAULT_LOCK),
+    toggleItemLock: (payload) => ipcRenderer.invoke(CHANNELS.VAULT_TOGGLE_ITEM_LOCK, payload),
+    recoverWithOtp: (payload) => ipcRenderer.invoke(CHANNELS.VAULT_RECOVER_WITH_OTP, payload),
+    requestOtp: (payload) => ipcRenderer.invoke(CHANNELS.AUTH_REQUEST_OTP, payload),
+    resetAccountPassword: (payload) => ipcRenderer.invoke(CHANNELS.AUTH_RESET_PASSWORD, payload)
   },
   onMenuCommand: (cb) => {
     const listener = (_event, command) => cb(command);

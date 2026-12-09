@@ -74,5 +74,15 @@ export const IPC_CHANNELS = Object.freeze({
   // Cloud Icon Libraries
   LIBRARIES_GET_CATEGORIES: 'libraries:getCategories',
   LIBRARIES_GET_ITEMS: 'libraries:getItems',
-  LIBRARIES_PICK_AND_UPLOAD: 'libraries:pickAndUpload'
+  LIBRARIES_PICK_AND_UPLOAD: 'libraries:pickAndUpload',
+
+  // Vault Encryption & Email OTP Recovery
+  VAULT_GET_STATUS: 'vault:getStatus',
+  VAULT_SETUP: 'vault:setup',
+  VAULT_UNLOCK: 'vault:unlock',
+  VAULT_LOCK: 'vault:lock',
+  VAULT_TOGGLE_ITEM_LOCK: 'vault:toggleItemLock',
+  VAULT_RECOVER_WITH_OTP: 'vault:recoverWithOtp',
+  AUTH_REQUEST_OTP: 'auth:requestOtp',
+  AUTH_RESET_PASSWORD: 'auth:resetPassword'
 });

@@ -11,6 +11,7 @@ function enqueueSync(db, entityType, entityId, operation, payload) {
   if (!account || !account.user_id) return;
 
   const now = new Date().toISOString();
+  db.prepare('DELETE FROM sync_queue WHERE entity_type = ? AND entity_id = ?').run(entityType, entityId);
   db.prepare(`
     INSERT INTO sync_queue (entity_type, entity_id, operation, payload_json, idempotency_key, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)

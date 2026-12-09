@@ -82,6 +82,19 @@ export function createSyncRepo(db) {
       return db.prepare('SELECT * FROM sync_queue ORDER BY id ASC LIMIT ?').all(limit);
     },
 
+    getLiveCloudRevision(entityType, entityId) {
+      if (entityType === 'note') {
+        return db.prepare('SELECT cloud_revision FROM notes WHERE id = ?').get(entityId)?.cloud_revision;
+      }
+      if (entityType === 'folder') {
+        return db.prepare('SELECT cloud_revision FROM folders WHERE id = ?').get(entityId)?.cloud_revision;
+      }
+      if (entityType === 'whiteboard') {
+        return db.prepare('SELECT cloud_revision FROM whiteboards WHERE id = ?').get(entityId)?.cloud_revision;
+      }
+      return undefined;
+    },
+
     markQueueItemDone(queueId, entityType, entityId, newCloudRevision) {
       runTransaction(db, () => {
         db.prepare('DELETE FROM sync_queue WHERE id = ?').run(queueId);

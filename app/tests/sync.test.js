@@ -136,4 +136,18 @@ describe('Cloud Synchronization Engine', () => {
     assert.equal(primary.content_text, 'Remote edit');
     assert.equal(primary.cloud_revision, 5);
   });
+
+  it('deduplicates multiple local edits to the same note in sync_queue to prevent self-conflicts', async () => {
+    syncRepo.setAccountState({ userId: 'u1', email: 'test@example.com', displayName: 'Test', serverUrl: 'http://localhost:4000' });
+    tokenStore.saveTokens({ accessToken: 'acc-1', refreshToken: 'ref-1' });
+
+    const note = notesRepo.create({ title: 'Draft', contentText: 'v1' });
+    notesRepo.update(note.id, { title: 'Draft v2', contentText: 'v2' });
+    notesRepo.update(note.id, { title: 'Draft v3', contentText: 'v3' });
+    notesRepo.update(note.id, { title: 'Draft v4', contentText: 'v4' });
+
+    const queued = syncRepo.getPendingQueue();
+    assert.equal(queued.length, 1);
+    assert.equal(JSON.parse(queued[0].payload_json).title, 'Draft v4');
+  });
 });

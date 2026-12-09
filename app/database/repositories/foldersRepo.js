@@ -5,6 +5,7 @@ function enqueueFolderSync(db, folderId, operation, payload) {
   const account = db.prepare('SELECT user_id FROM account_state WHERE id = 1').get();
   if (!account || !account.user_id) return;
   const now = new Date().toISOString();
+  db.prepare("DELETE FROM sync_queue WHERE entity_type = 'folder' AND entity_id = ?").run(folderId);
   db.prepare(`
     INSERT INTO sync_queue (entity_type, entity_id, operation, payload_json, idempotency_key, created_at, updated_at)
     VALUES ('folder', ?, ?, ?, ?, ?, ?)

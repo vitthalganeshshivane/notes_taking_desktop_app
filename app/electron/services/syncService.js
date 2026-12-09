@@ -154,14 +154,21 @@ export function createSyncService({ syncRepo, notesRepo, tokenStore }) {
           const batch = syncRepo.getPendingQueue(30);
           if (batch.length === 0) break;
 
-          const items = batch.map((row) => ({
-            queueId: row.id,
-            entityType: row.entity_type,
-            entityId: row.entity_id,
-            operation: row.operation,
-            idempotencyKey: row.idempotency_key,
-            payload: JSON.parse(row.payload_json)
-          }));
+          const items = batch.map((row) => {
+            const payload = JSON.parse(row.payload_json);
+            const liveRev = syncRepo.getLiveCloudRevision(row.entity_type, row.entity_id);
+            if (liveRev !== undefined) {
+              payload.cloud_revision = liveRev;
+            }
+            return {
+              queueId: row.id,
+              entityType: row.entity_type,
+              entityId: row.entity_id,
+              operation: row.operation,
+              idempotencyKey: row.idempotency_key,
+              payload
+            };
+          });
 
           const pushRes = await withAuthRequest('/api/sync/push', {
             method: 'POST',
@@ -173,8 +180,14 @@ export function createSyncService({ syncRepo, notesRepo, tokenStore }) {
               syncRepo.markQueueItemDone(resItem.queueId, resItem.entityType, resItem.entityId, resItem.revision);
               pushed++;
             } else if (resItem.status === 'conflict') {
-              const localNote = notesRepo.getById(resItem.entityId);
-              if (localNote && resItem.serverDoc) {
+              const localNote = resItem.entityType === 'note' ? notesRepo.getById(resItem.entityId) : null;
+              const isIdentical =
+                localNote &&
+                resItem.serverDoc &&
+                (localNote.title || '') === (resItem.serverDoc.title || '') &&
+                (localNote.content_json || '') === (resItem.serverDoc.contentJson || '');
+
+              if (localNote && resItem.serverDoc && !isIdentical) {
                 syncRepo.createConflictCopy(localNote, resItem.serverDoc);
                 conflictsCreated++;
               }

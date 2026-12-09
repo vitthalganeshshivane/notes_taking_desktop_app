@@ -12,6 +12,7 @@ function enqueueSync(db, whiteboardId, operation, payload) {
   if (!account || !account.user_id) return;
 
   const now = new Date().toISOString();
+  db.prepare("DELETE FROM sync_queue WHERE entity_type = 'whiteboard' AND entity_id = ?").run(whiteboardId);
   db.prepare(`
     INSERT INTO sync_queue (entity_type, entity_id, operation, payload_json, idempotency_key, created_at, updated_at)
     VALUES ('whiteboard', ?, ?, ?, ?, ?, ?)

@@ -6,10 +6,12 @@ import { TopToolbar } from './components/TopToolbar.jsx';
 import { Sidebar } from './features/navigation/Sidebar.jsx';
 import { NotesList } from './features/notes/NotesList.jsx';
 import { NoteEditor } from './features/editor/NoteEditor.jsx';
+import { WhiteboardWorkspace } from './features/whiteboards/WhiteboardWorkspace.jsx';
 import { SettingsModal } from './features/settings/SettingsModal.jsx';
 
 export function App() {
   const initialize = useAppStore((s) => s.initialize);
+  const workspaceMode = useAppStore((s) => s.workspaceMode);
   const preferences = useAppStore((s) => s.preferences);
   const setPreference = useAppStore((s) => s.setPreference);
   const createNote = useAppStore((s) => s.createNote);
@@ -117,29 +119,33 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <div className="app-shell">
         <TopToolbar />
-        <div className="app-workspace">
-          {!preferences.sidebarCollapsed && (
-            <>
-              <Sidebar width={sidebarWidth} />
-              <div
-                className={`pane-resizer ${dragging?.type === 'sidebar' ? 'is-dragging' : ''}`}
-                onMouseDown={(e) => setDragging({ type: 'sidebar', startX: e.clientX, startW: sidebarWidth })}
-              />
-            </>
-          )}
+        {workspaceMode === 'whiteboards' ? (
+          <WhiteboardWorkspace />
+        ) : (
+          <div className="app-workspace">
+            {!preferences.sidebarCollapsed && (
+              <>
+                <Sidebar width={sidebarWidth} />
+                <div
+                  className={`pane-resizer ${dragging?.type === 'sidebar' ? 'is-dragging' : ''}`}
+                  onMouseDown={(e) => setDragging({ type: 'sidebar', startX: e.clientX, startW: sidebarWidth })}
+                />
+              </>
+            )}
 
-          {!preferences.notesListCollapsed && (
-            <>
-              <NotesList width={listWidth} searchInputRef={searchInputRef} />
-              <div
-                className={`pane-resizer ${dragging?.type === 'list' ? 'is-dragging' : ''}`}
-                onMouseDown={(e) => setDragging({ type: 'list', startX: e.clientX, startW: listWidth })}
-              />
-            </>
-          )}
+            {!preferences.notesListCollapsed && (
+              <>
+                <NotesList width={listWidth} searchInputRef={searchInputRef} />
+                <div
+                  className={`pane-resizer ${dragging?.type === 'list' ? 'is-dragging' : ''}`}
+                  onMouseDown={(e) => setDragging({ type: 'list', startX: e.clientX, startW: listWidth })}
+                />
+              </>
+            )}
 
-          <NoteEditor />
-        </div>
+            <NoteEditor />
+          </div>
+        )}
 
         <SettingsModal />
 

@@ -55,9 +55,37 @@ function createInMemoryMongoDb() {
         if (idx >= 0) arr.splice(idx, 1);
       },
       async deleteMany(query) {
+        let deletedCount = 0;
         for (let i = arr.length - 1; i >= 0; i--) {
-          if (matches(arr[i], query)) arr.splice(i, 1);
+          if (matches(arr[i], query)) {
+            arr.splice(i, 1);
+            deletedCount++;
+          }
         }
+        return { deletedCount };
+      },
+      async bulkWrite(ops) {
+        for (const op of ops) {
+          if (op.replaceOne) {
+            const { filter, replacement, upsert } = op.replaceOne;
+            const idx = arr.findIndex((d) => matches(d, filter));
+            if (idx >= 0) arr[idx] = structuredClone(replacement);
+            else if (upsert) arr.push(structuredClone(replacement));
+          }
+        }
+      },
+      aggregate() {
+        const groups = new Map();
+        for (const d of arr) {
+          const g = groups.get(d.category) || { _id: d.category, count: 0, updatedAt: d.updatedAt };
+          g.count++;
+          groups.set(d.category, g);
+        }
+        return {
+          async toArray() {
+            return Array.from(groups.values()).sort((a, b) => a._id.localeCompare(b._id));
+          }
+        };
       },
       find(query = {}) {
         let filtered = arr.filter((d) => matches(d, query)).map((d) => structuredClone(d));
@@ -187,13 +215,37 @@ describe('Standalone Express Backend API', () => {
     const conflictData = await pushConflict.json();
     assert.equal(conflictData.results[0].status, 'conflict');
 
+    // Push whiteboard with idempotency key
+    const wbPush = await fetch(`${baseUrl}/api/sync/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({
+        items: [
+          {
+            queueId: 3,
+            entityType: 'whiteboard',
+            entityId: 'wb-1',
+            operation: 'upsert',
+            idempotencyKey: 'idem-wb-1',
+            payload: {
+              title: 'Cloud Whiteboard',
+              scene_json: '{"elements":[{"id":"e1","type":"rectangle"}],"appState":{},"files":{}}',
+              cloud_revision: 0
+            }
+          }
+        ]
+      })
+    });
+    const wbPushData = await wbPush.json();
+    assert.equal(wbPushData.results[0].status, 'accepted');
+
     // Pull changes
     const pullRes = await fetch(`${baseUrl}/api/sync/pull?cursor=0`, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
     const pullData = await pullRes.json();
-    assert.equal(pullData.changes.length, 1);
-    assert.equal(pullData.nextCursor, 1);
+    assert.equal(pullData.changes.length, 2);
+    assert.equal(pullData.nextCursor, 2);
 
     // Create & list cloud backup
     const backupRes = await fetch(`${baseUrl}/api/backups`, {
@@ -209,5 +261,52 @@ describe('Standalone Express Backend API', () => {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
     assert.equal(delRes.status, 200);
+  });
+
+  it('restricts library upload to vitthalganeshshivane@gmail.com while allowing all signed-in users to read', async () => {
+    const adminSignup = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'vitthalganeshshivane@gmail.com', password: 'password123', displayName: 'Vitthal' })
+    });
+    const { accessToken: adminToken } = await adminSignup.json();
+
+    const userSignup = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'normaluser@example.com', password: 'password123', displayName: 'User' })
+    });
+    const { accessToken: userToken } = await userSignup.json();
+
+    // Normal user cannot upload (403 Forbidden)
+    const forbiddenRes = await fetch(`${baseUrl}/api/libraries/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+      body: JSON.stringify({ category: 'Test', libraryItems: [{ id: 'i1', elements: [{ id: 'e1', type: 'rectangle' }] }] })
+    });
+    assert.equal(forbiddenRes.status, 403);
+
+    // Admin (vitthalganeshshivane@gmail.com) CAN upload (201 Created)
+    const okUpload = await fetch(`${baseUrl}/api/libraries/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ category: 'Cloud Icons', libraryItems: [{ id: 'i1', name: 'Box', elements: [{ id: 'e1', type: 'rectangle' }] }] })
+    });
+    assert.equal(okUpload.status, 201);
+
+    // Normal user CAN list categories and fetch items
+    const catsRes = await fetch(`${baseUrl}/api/libraries/categories`, {
+      headers: { Authorization: `Bearer ${userToken}` }
+    });
+    const catsData = await catsRes.json();
+    assert.equal(catsData.isAdmin, false);
+    assert.equal(catsData.categories.length, 1);
+    assert.equal(catsData.categories[0].category, 'Cloud Icons');
+
+    const itemsRes = await fetch(`${baseUrl}/api/libraries?category=Cloud%20Icons`, {
+      headers: { Authorization: `Bearer ${userToken}` }
+    });
+    const itemsData = await itemsRes.json();
+    assert.equal(itemsData.items.length, 1);
   });
 });

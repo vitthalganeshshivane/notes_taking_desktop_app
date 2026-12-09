@@ -13,6 +13,8 @@ import {
   CloudOff,
   Settings,
   Sparkles,
+  FileText,
+  PenTool,
   Minus,
   Square,
   Copy,
@@ -27,6 +29,9 @@ export function TopToolbar() {
   const setPreference = useAppStore((s) => s.setPreference);
   const activeNote = useAppStore((s) => s.activeNote);
   const createNote = useAppStore((s) => s.createNote);
+  const workspaceMode = useAppStore((s) => s.workspaceMode);
+  const setWorkspaceMode = useAppStore((s) => s.setWorkspaceMode);
+  const createWhiteboard = useAppStore((s) => s.createWhiteboard);
   const updateNote = useAppStore((s) => s.updateNote);
   const softDeleteNote = useAppStore((s) => s.softDeleteNote);
   const showFormatBar = useAppStore((s) => s.showFormatBar);
@@ -43,37 +48,66 @@ export function TopToolbar() {
   return (
     <header className="top-toolbar" style={{ paddingLeft: isMac ? '78px' : '12px' }}>
       <div className="toolbar-group">
-        <button
-          className={`toolbar-btn ${!preferences.sidebarCollapsed ? 'is-active' : ''}`}
-          onClick={() => setPreference('sidebarCollapsed', !preferences.sidebarCollapsed)}
-          title="Toggle Sidebar (Ctrl+\)"
-          aria-label="Toggle Sidebar"
-        >
-          <PanelLeft size={16} />
-        </button>
+        {workspaceMode === 'notes' && (
+          <button
+            className={`toolbar-btn ${!preferences.sidebarCollapsed ? 'is-active' : ''}`}
+            onClick={() => setPreference('sidebarCollapsed', !preferences.sidebarCollapsed)}
+            title="Toggle Sidebar (Ctrl+\)"
+            aria-label="Toggle Sidebar"
+          >
+            <PanelLeft size={16} />
+          </button>
+        )}
 
         <button
           className={`toolbar-btn ${!preferences.notesListCollapsed ? 'is-active' : ''}`}
           onClick={() => setPreference('notesListCollapsed', !preferences.notesListCollapsed)}
-          title="Toggle Notes List (Ctrl+Shift+\)"
+          title="Toggle List Panel (Ctrl+Shift+\)"
           aria-label="Toggle Notes List"
         >
           <Columns2 size={16} />
         </button>
 
+        <div
+          style={{
+            display: 'inline-flex',
+            background: 'var(--bg-input)',
+            borderRadius: 'var(--control-radius)',
+            padding: 2,
+            gap: 2
+          }}
+        >
+          <button
+            className={`toolbar-btn ${workspaceMode === 'notes' ? 'is-active' : ''}`}
+            style={{ height: 24, padding: '0 10px' }}
+            onClick={() => setWorkspaceMode('notes')}
+          >
+            <FileText size={13} />
+            <span>Notes</span>
+          </button>
+          <button
+            className={`toolbar-btn ${workspaceMode === 'whiteboards' ? 'is-active' : ''}`}
+            style={{ height: 24, padding: '0 10px' }}
+            onClick={() => setWorkspaceMode('whiteboards')}
+          >
+            <PenTool size={13} />
+            <span>Whiteboards</span>
+          </button>
+        </div>
+
         <button
           className="toolbar-btn"
-          onClick={createNote}
-          title="New Note (Ctrl+N)"
-          aria-label="New Note"
+          onClick={workspaceMode === 'notes' ? createNote : createWhiteboard}
+          title={workspaceMode === 'notes' ? 'New Note (Ctrl+N)' : 'New Whiteboard'}
+          aria-label={workspaceMode === 'notes' ? 'New Note' : 'New Whiteboard'}
         >
           <SquarePen size={16} />
-          <span>New Note</span>
+          <span>{workspaceMode === 'notes' ? 'New Note' : 'New Board'}</span>
         </button>
       </div>
 
       <div className="toolbar-group">
-        {activeNote && !activeNote.deleted_at && (
+        {workspaceMode === 'notes' && activeNote && !activeNote.deleted_at && (
           <>
             <button
               className={`toolbar-btn ${activeNote.is_pinned ? 'is-active' : ''}`}
@@ -146,6 +180,37 @@ export function TopToolbar() {
           {syncStatus.connected ? <Cloud size={15} /> : <CloudOff size={15} />}
           {syncStatus.conflictCount > 0 && (
             <span style={{ color: 'var(--warning)', fontWeight: 700 }}>{syncStatus.conflictCount}</span>
+          )}
+        </button>
+
+        <button
+          className="toolbar-btn"
+          onClick={() => openSettings('sync')}
+          title={syncStatus.connected ? `Profile: ${syncStatus.account?.email}` : 'Sign In / Profile'}
+          aria-label="User Profile"
+        >
+          {syncStatus.connected ? (
+            <>
+              <span
+                style={{
+                  width: 18,
+                  height: 18,
+                  borderRadius: '50%',
+                  background: 'var(--accent)',
+                  color: '#fff',
+                  fontSize: 9.5,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {(syncStatus.account?.display_name || syncStatus.account?.email || 'U').slice(0, 2).toUpperCase()}
+              </span>
+              <span>{syncStatus.account?.display_name || syncStatus.account?.email?.split('@')[0]}</span>
+            </>
+          ) : (
+            <span>Sign In</span>
           )}
         </button>
 

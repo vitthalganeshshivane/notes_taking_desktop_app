@@ -12,7 +12,8 @@ import {
   ChevronDown,
   Hash,
   Plus,
-  Settings
+  Settings,
+  User
 } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore.js';
 
@@ -31,6 +32,7 @@ export function Sidebar({ width }) {
   const deleteTag = useAppStore((s) => s.deleteTag);
   const updateNote = useAppStore((s) => s.updateNote);
   const openSettings = useAppStore((s) => s.openSettings);
+  const syncStatus = useAppStore((s) => s.syncStatus);
 
   const [expandedFolders, setExpandedFolders] = useState({});
   const [creatingFolderParent, setCreatingFolderParent] = useState(undefined);
@@ -293,7 +295,43 @@ export function Sidebar({ width }) {
         })}
       </div>
 
-      <div style={{ padding: '8px', borderTop: '1px solid var(--border-hairline)' }}>
+      <div style={{ padding: '8px', borderTop: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <button
+          className="sidebar-item"
+          onClick={() => openSettings('sync')}
+          title={syncStatus.connected ? `Signed in as ${syncStatus.account?.email}` : 'Sign in for Cloud Sync'}
+        >
+          {syncStatus.connected ? (
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: '50%',
+                background: 'var(--accent)',
+                color: '#fff',
+                fontSize: 11,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              {(syncStatus.account?.display_name || syncStatus.account?.email || 'U').slice(0, 2).toUpperCase()}
+            </span>
+          ) : (
+            <User size={15} />
+          )}
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {syncStatus.connected ? (syncStatus.account?.display_name || syncStatus.account?.email) : 'Local Account'}
+            </span>
+            <span style={{ fontSize: 10.5, color: 'var(--text-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {syncStatus.connected ? syncStatus.account?.email : 'Sign in to sync'}
+            </span>
+          </div>
+        </button>
+
         <button className="sidebar-item" onClick={() => openSettings('appearance')}>
           <Settings size={15} />
           <span>Settings</span>

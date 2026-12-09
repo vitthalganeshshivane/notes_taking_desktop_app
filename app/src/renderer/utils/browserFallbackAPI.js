@@ -56,10 +56,22 @@ function loadState() {
       autoBackupEnabled: true,
       launchAtStartup: false,
       minimizeToTray: true,
-      syncServerUrl: 'http://localhost:4000'
+      syncServerUrl: 'https://notestakingdesktopapp.vercel.app'
     },
     folders: [{ id: folderId, name: 'Getting Started', parent_id: null, sort_order: 0, created_at: now, updated_at: now }],
     tags: [{ id: 'tag-design', name: 'design', color: '#007AFF', created_at: now, updated_at: now }],
+    whiteboards: [
+      {
+        id: 'wb-welcome',
+        title: 'Architecture Whiteboard',
+        scene_json: JSON.stringify({ elements: [], appState: {}, files: {} }),
+        is_pinned: false,
+        is_favorite: false,
+        created_at: now,
+        updated_at: now,
+        deleted_at: null
+      }
+    ],
     notes: [
       {
         id: 'note-welcome',
@@ -212,6 +224,53 @@ export function installBrowserFallbackAPI() {
         return { canceled: false };
       },
       importMarkdown: async () => ({ canceled: true })
+    },
+    whiteboards: {
+      list: async ({ search = '' } = {}) => {
+        const s = loadState();
+        const list = (s.whiteboards || []).filter((w) => !w.deleted_at);
+        if (!search.trim()) return list;
+        const q = search.trim().toLowerCase();
+        return list.filter((w) => (w.title || '').toLowerCase().includes(q));
+      },
+      get: async (id) => (loadState().whiteboards || []).find((w) => w.id === id) || null,
+      create: async ({ title = 'Untitled Whiteboard' } = {}) => {
+        const s = loadState();
+        s.whiteboards = s.whiteboards || [];
+        const now = new Date().toISOString();
+        const wb = {
+          id: crypto.randomUUID(),
+          title,
+          scene_json: JSON.stringify({ elements: [], appState: {}, files: {} }),
+          is_pinned: false,
+          is_favorite: false,
+          created_at: now,
+          updated_at: now,
+          deleted_at: null
+        };
+        s.whiteboards.unshift(wb);
+        saveState(s);
+        return wb;
+      },
+      update: async ({ id, ...patch }) => {
+        const s = loadState();
+        const wb = (s.whiteboards || []).find((w) => w.id === id);
+        if (!wb) throw new Error('Whiteboard not found');
+        if (patch.title !== undefined) wb.title = patch.title;
+        if (patch.sceneJson !== undefined) wb.scene_json = patch.sceneJson;
+        if (patch.isPinned !== undefined) wb.is_pinned = patch.isPinned;
+        if (patch.isFavorite !== undefined) wb.is_favorite = patch.isFavorite;
+        wb.updated_at = new Date().toISOString();
+        saveState(s);
+        return wb;
+      },
+      softDelete: async (id) => {
+        const s = loadState();
+        const wb = (s.whiteboards || []).find((w) => w.id === id);
+        if (wb) wb.deleted_at = new Date().toISOString();
+        saveState(s);
+        return wb;
+      }
     },
     folders: {
       list: async () => {

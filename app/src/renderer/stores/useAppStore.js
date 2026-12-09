@@ -18,7 +18,7 @@ export const useAppStore = create((set, get) => ({
     autoBackupEnabled: true,
     launchAtStartup: false,
     minimizeToTray: true,
-    syncServerUrl: 'http://localhost:4000'
+    syncServerUrl: 'https://notestakingdesktopapp.vercel.app'
   },
 
   folders: [],
@@ -26,6 +26,13 @@ export const useAppStore = create((set, get) => ({
   notes: [],
   counts: { all: 0, favorites: 0, pinned: 0, archived: 0, trash: 0 },
   activeNote: null,
+
+  workspaceMode: 'notes', // 'notes' | 'whiteboards'
+  whiteboards: [],
+  selectedWhiteboardId: null,
+  activeWhiteboard: null,
+  whiteboardSearch: '',
+  whiteboardSaveStatus: 'saved',
 
   collection: 'all', // 'all' | 'recent' | 'favorites' | 'pinned' | 'archived' | 'trash' | 'folder' | 'tag'
   selectedFolderId: null,
@@ -37,7 +44,7 @@ export const useAppStore = create((set, get) => ({
 
   saveStatus: 'saved', // 'saved' | 'saving' | 'error'
   lastSavedAt: null,
-  showFormatBar: false,
+  showFormatBar: true,
   findOpen: false,
   settingsOpen: false,
   settingsTab: 'appearance',
@@ -73,7 +80,75 @@ export const useAppStore = create((set, get) => ({
 
     applyThemeAttributes(prefs.designLanguage, prefs.appearance);
     set({ platform, isMaximized, preferences: prefs, folders, tags, syncStatus });
-    await get().loadNotes();
+    await Promise.all([get().loadNotes(), get().loadWhiteboards()]);
+  },
+
+  setWorkspaceMode(workspaceMode) {
+    set({ workspaceMode });
+  },
+
+  async loadWhiteboards() {
+    if (!api()?.whiteboards) return;
+    const { whiteboardSearch, selectedWhiteboardId } = get();
+    const whiteboards = await api().whiteboards.list({ search: whiteboardSearch });
+    let nextId = selectedWhiteboardId;
+    if (!whiteboards.some((w) => w.id === nextId)) {
+      nextId = whiteboards.length > 0 ? whiteboards[0].id : null;
+    }
+    const activeWhiteboard = nextId ? await api().whiteboards.get(nextId) : null;
+    set({ whiteboards, selectedWhiteboardId: nextId, activeWhiteboard });
+  },
+
+  async selectWhiteboard(id) {
+    set({ selectedWhiteboardId: id });
+    if (!api()?.whiteboards || !id) {
+      set({ activeWhiteboard: null });
+      return;
+    }
+    const activeWhiteboard = await api().whiteboards.get(id);
+    set({ activeWhiteboard });
+  },
+
+  async setWhiteboardSearch(whiteboardSearch) {
+    set({ whiteboardSearch });
+    await get().loadWhiteboards();
+  },
+
+  async createWhiteboard() {
+    if (!api()?.whiteboards) return null;
+    const created = await api().whiteboards.create({ title: 'Untitled Whiteboard' });
+    await get().loadWhiteboards();
+    await get().selectWhiteboard(created.id);
+    await get().refreshSyncStatus();
+    return created;
+  },
+
+  async updateWhiteboard(id, patch) {
+    if (!api()?.whiteboards) return;
+    set({ whiteboardSaveStatus: 'saving' });
+    try {
+      const updated = await api().whiteboards.update({ id, ...patch });
+      set((s) => ({
+        activeWhiteboard: s.activeWhiteboard?.id === id ? updated : s.activeWhiteboard,
+        whiteboards: s.whiteboards.map((w) => (w.id === id ? { ...w, ...updated } : w)),
+        whiteboardSaveStatus: 'saved'
+      }));
+      if (patch.isPinned !== undefined || patch.isFavorite !== undefined) {
+        await get().loadWhiteboards();
+      }
+      await get().refreshSyncStatus();
+    } catch (err) {
+      set({ whiteboardSaveStatus: 'error' });
+      get().showToast(`Whiteboard save failed: ${err.message}`, 'error');
+    }
+  },
+
+  async deleteWhiteboard(id) {
+    if (!api()?.whiteboards) return;
+    await api().whiteboards.softDelete(id);
+    await get().loadWhiteboards();
+    await get().refreshSyncStatus();
+    get().showToast('Whiteboard deleted');
   },
 
   async setPreference(key, value) {
@@ -277,6 +352,7 @@ export const useAppStore = create((set, get) => ({
       const res = await api().sync.now();
       await get().loadFolders();
       await get().loadNotes();
+      await get().loadWhiteboards();
       await get().refreshSyncStatus();
       if (res.conflictsCreated > 0) {
         get().showToast(`Sync complete (${res.conflictsCreated} conflict copy created)`, 'warning');

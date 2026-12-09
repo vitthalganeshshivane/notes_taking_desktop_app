@@ -18,6 +18,15 @@ export const IPC_CHANNELS = Object.freeze({
   NOTES_EMPTY_TRASH: 'notes:emptyTrash',
   NOTES_SEARCH: 'notes:search',
 
+  // Whiteboards (Separate from Notes)
+  WHITEBOARDS_LIST: 'whiteboards:list',
+  WHITEBOARDS_GET: 'whiteboards:get',
+  WHITEBOARDS_CREATE: 'whiteboards:create',
+  WHITEBOARDS_UPDATE: 'whiteboards:update',
+  WHITEBOARDS_SOFT_DELETE: 'whiteboards:softDelete',
+  WHITEBOARDS_RESTORE: 'whiteboards:restore',
+  WHITEBOARDS_PERMANENT_DELETE: 'whiteboards:permanentDelete',
+
   // Folders
   FOLDERS_LIST: 'folders:list',
   FOLDERS_CREATE: 'folders:create',
@@ -60,5 +69,10 @@ export const IPC_CHANNELS = Object.freeze({
   SYNC_LIST_CLOUD_BACKUPS: 'sync:listCloudBackups',
   SYNC_RESTORE_CLOUD_BACKUP: 'sync:restoreCloudBackup',
   SYNC_EXPORT_ACCOUNT: 'sync:exportAccount',
-  SYNC_DELETE_ACCOUNT: 'sync:deleteAccount'
+  SYNC_DELETE_ACCOUNT: 'sync:deleteAccount',
+
+  // Cloud Icon Libraries
+  LIBRARIES_GET_CATEGORIES: 'libraries:getCategories',
+  LIBRARIES_GET_ITEMS: 'libraries:getItems',
+  LIBRARIES_PICK_AND_UPLOAD: 'libraries:pickAndUpload'
 });

@@ -33,6 +33,26 @@ export const noteListFilterSchema = z.object({
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc')
 });
 
+export const whiteboardCreateSchema = z.object({
+  title: z.string().max(500).optional().default('Untitled Whiteboard'),
+  sceneJson: z.string().max(25_000_000).optional(),
+  isPinned: z.boolean().optional().default(false),
+  isFavorite: z.boolean().optional().default(false)
+});
+
+export const whiteboardUpdateSchema = z.object({
+  id: uuidSchema,
+  title: z.string().max(500).optional(),
+  sceneJson: z.string().max(25_000_000).optional(),
+  isPinned: z.boolean().optional(),
+  isFavorite: z.boolean().optional()
+});
+
+export const whiteboardListFilterSchema = z.object({
+  search: z.string().max(300).optional().default(''),
+  includeDeleted: z.boolean().optional().default(false)
+});
+
 export const folderCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   parentId: uuidSchema.nullable().optional().default(null)

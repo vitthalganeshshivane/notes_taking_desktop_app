@@ -7,6 +7,7 @@ import { authRoutes } from './src/routes/authRoutes.js';
 import { syncRoutes } from './src/routes/syncRoutes.js';
 import { backupRoutes } from './src/routes/backupRoutes.js';
 import { accountRoutes } from './src/routes/accountRoutes.js';
+import { libraryRoutes } from './src/routes/libraryRoutes.js';
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/backups', backupRoutes);
 app.use('/api/account', accountRoutes);
+app.use('/api/libraries', libraryRoutes);
 
 app.use(errorHandler);
 

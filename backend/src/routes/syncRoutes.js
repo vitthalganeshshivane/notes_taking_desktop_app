@@ -30,7 +30,14 @@ syncRoutes.post('/push', async (req, res, next) => {
         continue;
       }
 
-      const colName = item.entityType === 'note' ? 'notes' : item.entityType === 'folder' ? 'folders' : 'tags';
+      const colName =
+        item.entityType === 'note'
+          ? 'notes'
+          : item.entityType === 'whiteboard'
+            ? 'whiteboards'
+            : item.entityType === 'folder'
+              ? 'folders'
+              : 'tags';
       const col = db.collection(colName);
       const existing = await col.findOne({ _id: item.entityId, userId });
       const baseRevision = Number(item.payload.cloud_revision ?? item.payload.cloudRevision ?? 0);
@@ -72,6 +79,20 @@ syncRoutes.post('/push', async (req, res, next) => {
             isPinned: Boolean(item.payload.is_pinned),
             isFavorite: Boolean(item.payload.is_favorite),
             isArchived: Boolean(item.payload.is_archived),
+            deletedAt: item.payload.deleted_at || null,
+            createdAt: item.payload.created_at || now,
+            updatedAt: item.payload.updated_at || now,
+            revision: nextRevision,
+            syncSeq
+          };
+        } else if (item.entityType === 'whiteboard') {
+          doc = {
+            _id: item.entityId,
+            userId,
+            title: String(item.payload.title || 'Untitled Whiteboard'),
+            sceneJson: String(item.payload.scene_json || '{"elements":[],"appState":{},"files":{}}'),
+            isPinned: Boolean(item.payload.is_pinned),
+            isFavorite: Boolean(item.payload.is_favorite),
             deletedAt: item.payload.deleted_at || null,
             createdAt: item.payload.created_at || now,
             updatedAt: item.payload.updated_at || now,
@@ -138,14 +159,16 @@ syncRoutes.get('/pull', async (req, res, next) => {
     const db = await getDb();
     const userId = req.user.id;
 
-    const [folders, notes] = await Promise.all([
+    const [folders, notes, whiteboards] = await Promise.all([
       db.collection('folders').find({ userId, syncSeq: { $gt: cursor } }).sort({ syncSeq: 1 }).limit(limit).toArray(),
-      db.collection('notes').find({ userId, syncSeq: { $gt: cursor } }).sort({ syncSeq: 1 }).limit(limit).toArray()
+      db.collection('notes').find({ userId, syncSeq: { $gt: cursor } }).sort({ syncSeq: 1 }).limit(limit).toArray(),
+      db.collection('whiteboards').find({ userId, syncSeq: { $gt: cursor } }).sort({ syncSeq: 1 }).limit(limit).toArray()
     ]);
 
     const combined = [
       ...folders.map((doc) => ({ entityType: 'folder', syncSeq: doc.syncSeq, doc })),
-      ...notes.map((doc) => ({ entityType: 'note', syncSeq: doc.syncSeq, doc }))
+      ...notes.map((doc) => ({ entityType: 'note', syncSeq: doc.syncSeq, doc })),
+      ...whiteboards.map((doc) => ({ entityType: 'whiteboard', syncSeq: doc.syncSeq, doc }))
     ].sort((a, b) => a.syncSeq - b.syncSeq);
 
     const sliced = combined.slice(0, limit);

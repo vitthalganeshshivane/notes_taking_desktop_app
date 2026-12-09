@@ -20,7 +20,7 @@ export const syncPushSchema = z.object({
     .array(
       z.object({
         queueId: z.number().int().optional(),
-        entityType: z.enum(['note', 'folder', 'tag']),
+        entityType: z.enum(['note', 'folder', 'tag', 'whiteboard']),
         entityId: z.string().min(1).max(128),
         operation: z.enum(['upsert', 'delete']),
         idempotencyKey: z.string().min(1).max(128),

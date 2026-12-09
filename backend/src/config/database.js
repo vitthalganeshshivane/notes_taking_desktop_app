@@ -29,10 +29,12 @@ export async function ensureIndexes(db) {
   await db.collection('refresh_tokens').createIndex({ tokenHash: 1 }, { unique: true });
   await db.collection('refresh_tokens').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   await db.collection('notes').createIndex({ userId: 1, syncSeq: 1 });
+  await db.collection('whiteboards').createIndex({ userId: 1, syncSeq: 1 });
   await db.collection('folders').createIndex({ userId: 1, syncSeq: 1 });
   await db.collection('tags').createIndex({ userId: 1, syncSeq: 1 });
   await db.collection('idempotency_keys').createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 });
   await db.collection('cloud_backups').createIndex({ userId: 1, createdAt: -1 });
+  await db.collection('icon_libraries').createIndex({ category: 1, orderIndex: 1 });
 }
 
 export function setTestDb(dbInstance) {

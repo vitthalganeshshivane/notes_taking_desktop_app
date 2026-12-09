@@ -16,6 +16,7 @@
     "package:dir": "npm run build && electron-builder --dir --config electron-builder.json"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
     "@tiptap/extension-character-count": "^3.35.2",
     "@tiptap/extension-color": "^3.35.2",
     "@tiptap/extension-highlight": "^3.35.2",

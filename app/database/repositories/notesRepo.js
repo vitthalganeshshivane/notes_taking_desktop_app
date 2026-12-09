@@ -80,6 +80,7 @@ export function createNotesRepo(db) {
         is_pinned: Boolean(row.is_pinned),
         is_favorite: Boolean(row.is_favorite),
         is_archived: Boolean(row.is_archived),
+        is_encrypted: Boolean(row.is_encrypted),
         is_conflict_copy: Boolean(row.is_conflict_copy),
         tags: row.tags_json ? JSON.parse(row.tags_json) : []
       }));
@@ -99,6 +100,7 @@ export function createNotesRepo(db) {
         is_pinned: Boolean(row.is_pinned),
         is_favorite: Boolean(row.is_favorite),
         is_archived: Boolean(row.is_archived),
+        is_encrypted: Boolean(row.is_encrypted),
         is_conflict_copy: Boolean(row.is_conflict_copy),
         tags: row.tags_json ? JSON.parse(row.tags_json) : []
       };
@@ -151,14 +153,15 @@ export function createNotesRepo(db) {
         const nextPinned = patch.isPinned !== undefined ? (patch.isPinned ? 1 : 0) : (existing.is_pinned ? 1 : 0);
         const nextFav = patch.isFavorite !== undefined ? (patch.isFavorite ? 1 : 0) : (existing.is_favorite ? 1 : 0);
         const nextArch = patch.isArchived !== undefined ? (patch.isArchived ? 1 : 0) : (existing.is_archived ? 1 : 0);
+        const nextEnc = patch.isEncrypted !== undefined ? (patch.isEncrypted ? 1 : 0) : (existing.is_encrypted ? 1 : 0);
 
         db.prepare(`
           UPDATE notes
           SET title = ?, content_json = ?, content_text = ?, folder_id = ?,
-              is_pinned = ?, is_favorite = ?, is_archived = ?,
+              is_pinned = ?, is_favorite = ?, is_archived = ?, is_encrypted = ?,
               updated_at = ?, local_revision = local_revision + 1
           WHERE id = ?
-        `).run(nextTitle, nextJson, nextText, nextFolder, nextPinned, nextFav, nextArch, now, id);
+        `).run(nextTitle, nextJson, nextText, nextFolder, nextPinned, nextFav, nextArch, nextEnc, now, id);
 
         const updated = this.getById(id);
         enqueueSync(db, 'note', id, 'upsert', updated);

@@ -30,7 +30,7 @@ export function createWhiteboardsRepo(db) {
       }
 
       const sql = `
-        SELECT id, title, is_pinned, is_favorite, created_at, updated_at, deleted_at, local_revision, cloud_revision
+        SELECT id, title, is_pinned, is_favorite, is_encrypted, created_at, updated_at, deleted_at, local_revision, cloud_revision
         FROM whiteboards
         WHERE ${conditions.join(' AND ')}
         ORDER BY is_pinned DESC, updated_at DESC
@@ -38,7 +38,8 @@ export function createWhiteboardsRepo(db) {
       return db.prepare(sql).all(...params).map((row) => ({
         ...row,
         is_pinned: Boolean(row.is_pinned),
-        is_favorite: Boolean(row.is_favorite)
+        is_favorite: Boolean(row.is_favorite),
+        is_encrypted: Boolean(row.is_encrypted)
       }));
     },
 
@@ -48,7 +49,8 @@ export function createWhiteboardsRepo(db) {
       return {
         ...row,
         is_pinned: Boolean(row.is_pinned),
-        is_favorite: Boolean(row.is_favorite)
+        is_favorite: Boolean(row.is_favorite),
+        is_encrypted: Boolean(row.is_encrypted)
       };
     },
 
@@ -76,13 +78,14 @@ export function createWhiteboardsRepo(db) {
         const nextScene = patch.sceneJson !== undefined ? patch.sceneJson : existing.scene_json;
         const nextPinned = patch.isPinned !== undefined ? (patch.isPinned ? 1 : 0) : (existing.is_pinned ? 1 : 0);
         const nextFav = patch.isFavorite !== undefined ? (patch.isFavorite ? 1 : 0) : (existing.is_favorite ? 1 : 0);
+        const nextEnc = patch.isEncrypted !== undefined ? (patch.isEncrypted ? 1 : 0) : (existing.is_encrypted ? 1 : 0);
 
         db.prepare(`
           UPDATE whiteboards
-          SET title = ?, scene_json = ?, is_pinned = ?, is_favorite = ?,
+          SET title = ?, scene_json = ?, is_pinned = ?, is_favorite = ?, is_encrypted = ?,
               updated_at = ?, local_revision = local_revision + 1
           WHERE id = ?
-        `).run(nextTitle, nextScene, nextPinned, nextFav, now, id);
+        `).run(nextTitle, nextScene, nextPinned, nextFav, nextEnc, now, id);
 
         const updated = this.getById(id);
         enqueueSync(db, id, 'upsert', updated);

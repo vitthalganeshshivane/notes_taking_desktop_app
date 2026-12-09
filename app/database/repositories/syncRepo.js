@@ -168,8 +168,8 @@ export function createSyncRepo(db) {
         `).run(doc._id, doc.name, doc.parentId || null, doc.sortOrder || 0, doc.createdAt, doc.updatedAt, doc.deletedAt || null, doc.revision);
       } else if (entityType === 'note') {
         db.prepare(`
-          INSERT INTO notes (id, title, content_json, content_text, folder_id, is_pinned, is_favorite, is_archived, created_at, updated_at, deleted_at, local_revision, cloud_revision)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+          INSERT INTO notes (id, title, content_json, content_text, folder_id, is_pinned, is_favorite, is_archived, is_encrypted, created_at, updated_at, deleted_at, local_revision, cloud_revision)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
           ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             content_json = excluded.content_json,
@@ -178,6 +178,7 @@ export function createSyncRepo(db) {
             is_pinned = excluded.is_pinned,
             is_favorite = excluded.is_favorite,
             is_archived = excluded.is_archived,
+            is_encrypted = excluded.is_encrypted,
             updated_at = excluded.updated_at,
             deleted_at = excluded.deleted_at,
             cloud_revision = excluded.cloud_revision
@@ -190,6 +191,7 @@ export function createSyncRepo(db) {
           doc.isPinned ? 1 : 0,
           doc.isFavorite ? 1 : 0,
           doc.isArchived ? 1 : 0,
+          doc.isEncrypted ? 1 : 0,
           doc.createdAt,
           doc.updatedAt,
           doc.deletedAt || null,
@@ -197,13 +199,14 @@ export function createSyncRepo(db) {
         );
       } else if (entityType === 'whiteboard') {
         db.prepare(`
-          INSERT INTO whiteboards (id, title, scene_json, is_pinned, is_favorite, created_at, updated_at, deleted_at, local_revision, cloud_revision)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+          INSERT INTO whiteboards (id, title, scene_json, is_pinned, is_favorite, is_encrypted, created_at, updated_at, deleted_at, local_revision, cloud_revision)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
           ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             scene_json = excluded.scene_json,
             is_pinned = excluded.is_pinned,
             is_favorite = excluded.is_favorite,
+            is_encrypted = excluded.is_encrypted,
             updated_at = excluded.updated_at,
             deleted_at = excluded.deleted_at,
             cloud_revision = excluded.cloud_revision
@@ -213,6 +216,7 @@ export function createSyncRepo(db) {
           doc.sceneJson || '{"elements":[],"appState":{},"files":{}}',
           doc.isPinned ? 1 : 0,
           doc.isFavorite ? 1 : 0,
+          doc.isEncrypted ? 1 : 0,
           doc.createdAt,
           doc.updatedAt,
           doc.deletedAt || null,

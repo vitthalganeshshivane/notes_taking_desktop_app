@@ -1,10 +1,23 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import { z } from 'zod';
 import { getDb } from '../config/database.js';
 import { signupSchema, loginSchema, refreshSchema } from '../validators/schemas.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken, hashToken } from '../utils/tokens.js';
 import { authRateLimiter } from '../middleware/rateLimit.js';
+import { sendOtpEmail } from '../services/emailService.js';
+
+const otpRequestSchema = z.object({
+  email: z.string().email().max(200),
+  purpose: z.enum(['account_password_reset', 'vault_password_reset']).default('account_password_reset')
+});
+
+const passwordResetSchema = z.object({
+  email: z.string().email().max(200),
+  otp: z.string().regex(/^\d{6}$/),
+  newPassword: z.string().min(8).max(128)
+});
 
 export const authRoutes = Router();
 
@@ -134,6 +147,82 @@ authRoutes.post('/logout', async (req, res, next) => {
       .collection('refresh_tokens')
       .updateOne({ tokenHash: hashToken(refreshToken) }, { $set: { revokedAt: new Date().toISOString() } });
     return res.json({ loggedOut: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+authRoutes.post('/otp/request', async (req, res, next) => {
+  try {
+    const { email, purpose } = otpRequestSchema.parse(req.body);
+    const normalizedEmail = email.toLowerCase().trim();
+    const db = await getDb();
+
+    const user = await db.collection('users').findOne({ email: normalizedEmail });
+    if (!user) {
+      // Return 200 without leaking account existence
+      return res.json({ sent: true });
+    }
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const otpHash = hashToken(`${normalizedEmail}:${purpose}:${otp}`);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await db.collection('otp_codes').deleteMany({ email: normalizedEmail, purpose });
+    await db.collection('otp_codes').insertOne({
+      _id: crypto.randomUUID(),
+      email: normalizedEmail,
+      purpose,
+      otpHash,
+      attempts: 0,
+      expiresAt,
+      createdAt: new Date().toISOString()
+    });
+
+    await sendOtpEmail({ toEmail: normalizedEmail, otp, purpose });
+    return res.json({ sent: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+authRoutes.post('/password/reset', async (req, res, next) => {
+  try {
+    const { email, otp, newPassword } = passwordResetSchema.parse(req.body);
+    const normalizedEmail = email.toLowerCase().trim();
+    const db = await getDb();
+
+    const record = await db
+      .collection('otp_codes')
+      .findOne({ email: normalizedEmail, purpose: 'account_password_reset' });
+
+    if (!record || record.expiresAt < new Date() || record.attempts >= 5) {
+      return res.status(400).json({ error: 'Invalid or expired OTP code' });
+    }
+
+    const expectedHash = hashToken(`${normalizedEmail}:account_password_reset:${otp}`);
+    if (record.otpHash !== expectedHash) {
+      await db.collection('otp_codes').updateOne({ _id: record._id }, { $set: { attempts: record.attempts + 1 } });
+      return res.status(400).json({ error: 'Incorrect OTP code' });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const user = await db.collection('users').findOne({ email: normalizedEmail });
+    if (!user) {
+      return res.status(404).json({ error: 'Account not found' });
+    }
+
+    await db.collection('users').updateOne(
+      { _id: user._id },
+      { $set: { passwordHash, updatedAt: new Date().toISOString() } }
+    );
+    await db.collection('refresh_tokens').updateMany(
+      { userId: user._id, revokedAt: null },
+      { $set: { revokedAt: new Date().toISOString() } }
+    );
+    await db.collection('otp_codes').deleteMany({ _id: record._id });
+
+    return res.json({ reset: true });
   } catch (err) {
     return next(err);
   }

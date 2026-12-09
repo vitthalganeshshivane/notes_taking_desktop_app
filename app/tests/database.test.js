@@ -9,6 +9,7 @@ import { createFoldersRepo } from '../database/repositories/foldersRepo.js';
 import { createTagsRepo } from '../database/repositories/tagsRepo.js';
 import { createBackupsRepo } from '../database/repositories/backupsRepo.js';
 import { createPreferencesRepo } from '../database/repositories/preferencesRepo.js';
+import { createWhiteboardsRepo } from '../database/repositories/whiteboardsRepo.js';
 
 describe('Local SQLite Database & Repositories', () => {
   let tmpDir;
@@ -122,5 +123,30 @@ describe('Local SQLite Database & Repositories', () => {
     const all = prefsRepo.getAll();
     assert.equal(all.designLanguage, 'sequoia');
     assert.equal(all.appearance, 'dark');
+  });
+
+  it('manages separate whiteboards with CRUD, search, soft-delete, and tombstones', () => {
+    const wbRepo = createWhiteboardsRepo(db);
+    const wb = wbRepo.create({
+      title: 'System Diagram',
+      sceneJson: JSON.stringify({ elements: [{ id: 'rect-1', type: 'rectangle' }], appState: {}, files: {} })
+    });
+    assert.ok(wb.id);
+    assert.equal(wb.local_revision, 1);
+    // Ensure whiteboards are completely separate from notes
+    assert.equal(notesRepo.list({ collection: 'all' }).length, 0);
+
+    const updated = wbRepo.update(wb.id, { title: 'Updated Diagram', isPinned: true });
+    assert.equal(updated.title, 'Updated Diagram');
+    assert.equal(updated.is_pinned, true);
+    assert.equal(updated.local_revision, 2);
+
+    assert.equal(wbRepo.list({ search: 'Diagram' }).length, 1);
+    wbRepo.softDelete(wb.id);
+    assert.equal(wbRepo.list().length, 0);
+    wbRepo.restore(wb.id);
+    assert.equal(wbRepo.list().length, 1);
+    wbRepo.permanentDelete(wb.id);
+    assert.equal(wbRepo.getById(wb.id), null);
   });
 });

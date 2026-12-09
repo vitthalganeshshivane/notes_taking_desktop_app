@@ -18,6 +18,7 @@ await esbuild.build({
   sourcemap: false,
   format: 'esm',
   platform: 'browser',
+  conditions: ['production'],
   target: ['chrome130'],
   jsx: 'automatic',
   outfile: path.join(assetsDir, 'main.js'),
@@ -26,12 +27,25 @@ await esbuild.build({
     '.jsx': 'jsx',
     '.css': 'css',
     '.svg': 'dataurl',
-    '.png': 'dataurl'
+    '.png': 'dataurl',
+    '.woff2': 'file',
+    '.woff': 'file',
+    '.ttf': 'file'
   },
   define: {
     'process.env.NODE_ENV': '"production"'
   }
 });
+
+// Copy Excalidraw offline assets (fonts, locales, data) into app/dist/excalidraw-assets/
+const excalidrawProdDir = path.join(appDir, 'node_modules/@excalidraw/excalidraw/dist/prod');
+const excalidrawDestDir = path.join(distDir, 'excalidraw-assets');
+for (const sub of ['fonts', 'locales', 'data']) {
+  const srcSub = path.join(excalidrawProdDir, sub);
+  if (fs.existsSync(srcSub)) {
+    fs.cpSync(srcSub, path.join(excalidrawDestDir, sub), { recursive: true });
+  }
+}
 
 const html = `<!doctype html>
 <html lang="en" data-theme="liquid-glass" data-appearance="light">
@@ -40,7 +54,7 @@ const html = `<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*;"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*;"
     />
     <title>Notes</title>
     <link rel="icon" type="image/png" href="./icon.png" />

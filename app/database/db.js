@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { migration001 } from './migrations/001_initial.js';
+import { migration002 } from './migrations/002_whiteboards.js';
 
-const MIGRATIONS = [migration001];
+const MIGRATIONS = [migration001, migration002];
 
 export function openDatabase(dbPath) {
   const db = new DatabaseSync(dbPath);

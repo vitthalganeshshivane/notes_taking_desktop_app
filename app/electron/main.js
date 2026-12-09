@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 const { app, BrowserWindow } = createRequire(import.meta.url)('electron');
 import { openDatabase, checkIntegrity } from '../database/db.js';
 import { createNotesRepo } from '../database/repositories/notesRepo.js';
+import { createWhiteboardsRepo } from '../database/repositories/whiteboardsRepo.js';
 import { createFoldersRepo } from '../database/repositories/foldersRepo.js';
 import { createTagsRepo } from '../database/repositories/tagsRepo.js';
 import { createPreferencesRepo } from '../database/repositories/preferencesRepo.js';
@@ -16,6 +17,9 @@ import { registerIpcHandlers } from './ipc/registerHandlers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
+
+// Avoid harmless Windows GPU shader disk cache lock errors in dev/multiple instances
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 
 let db = null;
 let autoBackupTimer = null;
@@ -91,6 +95,7 @@ app.whenReady().then(() => {
   }
 
   const notesRepo = createNotesRepo(db);
+  const whiteboardsRepo = createWhiteboardsRepo(db);
   const foldersRepo = createFoldersRepo(db);
   const tagsRepo = createTagsRepo(db);
   const preferencesRepo = createPreferencesRepo(db);
@@ -113,6 +118,7 @@ app.whenReady().then(() => {
     windowManager,
     db,
     notesRepo,
+    whiteboardsRepo,
     foldersRepo,
     tagsRepo,
     preferencesRepo,

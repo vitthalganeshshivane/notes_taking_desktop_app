@@ -9,6 +9,9 @@ import {
   noteCreateSchema,
   noteUpdateSchema,
   noteListFilterSchema,
+  whiteboardCreateSchema,
+  whiteboardUpdateSchema,
+  whiteboardListFilterSchema,
   folderCreateSchema,
   folderRenameSchema,
   folderMoveSchema,
@@ -23,6 +26,7 @@ export function registerIpcHandlers({
   windowManager,
   db,
   notesRepo,
+  whiteboardsRepo,
   foldersRepo,
   tagsRepo,
   preferencesRepo,
@@ -71,6 +75,24 @@ export function registerIpcHandlers({
   ipcMain.handle(IPC_CHANNELS.NOTES_RESTORE, (_e, id) => notesRepo.restore(uuidSchema.parse(id)));
   ipcMain.handle(IPC_CHANNELS.NOTES_PERMANENT_DELETE, (_e, id) => notesRepo.permanentDelete(uuidSchema.parse(id)));
   ipcMain.handle(IPC_CHANNELS.NOTES_EMPTY_TRASH, () => notesRepo.emptyTrash());
+
+  // Whiteboards (Separate from Notes)
+  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_LIST, (_e, filter) =>
+    whiteboardsRepo.list(whiteboardListFilterSchema.parse(filter || {}))
+  );
+  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_GET, (_e, id) => whiteboardsRepo.getById(uuidSchema.parse(id)));
+  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_CREATE, (_e, payload) =>
+    whiteboardsRepo.create(whiteboardCreateSchema.parse(payload || {}))
+  );
+  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_UPDATE, (_e, payload) => {
+    const { id, ...patch } = whiteboardUpdateSchema.parse(payload);
+    return whiteboardsRepo.update(id, patch);
+  });
+  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_SOFT_DELETE, (_e, id) => whiteboardsRepo.softDelete(uuidSchema.parse(id)));
+  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_RESTORE, (_e, id) => whiteboardsRepo.restore(uuidSchema.parse(id)));
+  ipcMain.handle(IPC_CHANNELS.WHITEBOARDS_PERMANENT_DELETE, (_e, id) =>
+    whiteboardsRepo.permanentDelete(uuidSchema.parse(id))
+  );
 
   ipcMain.handle(IPC_CHANNELS.NOTES_EXPORT_MARKDOWN, async (_e, { title, markdown }) => {
     const win = windowManager.getWindow();
@@ -243,4 +265,24 @@ export function registerIpcHandlers({
   ipcMain.handle(IPC_CHANNELS.SYNC_RESTORE_CLOUD_BACKUP, (_e, id) => syncService.restoreCloudBackup(uuidSchema.parse(id)));
   ipcMain.handle(IPC_CHANNELS.SYNC_EXPORT_ACCOUNT, () => syncService.exportAccount());
   ipcMain.handle(IPC_CHANNELS.SYNC_DELETE_ACCOUNT, () => syncService.deleteAccount());
+
+  // Cloud Icon Libraries
+  ipcMain.handle(IPC_CHANNELS.LIBRARIES_GET_CATEGORIES, () => syncService.getLibraryCategories());
+  ipcMain.handle(IPC_CHANNELS.LIBRARIES_GET_ITEMS, (_e, category) => {
+    if (typeof category !== 'string' || !category.trim()) throw new Error('Invalid category');
+    return syncService.getLibraryItems(category.trim());
+  });
+  ipcMain.handle(IPC_CHANNELS.LIBRARIES_PICK_AND_UPLOAD, async (_e, category) => {
+    if (typeof category !== 'string' || !category.trim()) throw new Error('Category name is required');
+    const win = windowManager.getWindow();
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Select .excalidrawlib File to Upload',
+      properties: ['openFile'],
+      filters: [{ name: 'Excalidraw Library', extensions: ['excalidrawlib', 'json'] }]
+    });
+    if (canceled || !filePaths?.length) return { canceled: true };
+    const rawJson = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
+    const result = await syncService.uploadLibrary({ category: category.trim(), rawJson });
+    return { canceled: false, ...result };
+  });
 }

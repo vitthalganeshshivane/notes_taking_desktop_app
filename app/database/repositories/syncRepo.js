@@ -167,6 +167,9 @@ export function createSyncRepo(db) {
 
     applyRemoteChange(change) {
       const { entityType, doc } = change;
+      if (!doc || !doc._id) return;
+      const now = new Date().toISOString();
+
       if (entityType === 'folder') {
         db.prepare(`
           INSERT INTO folders (id, name, parent_id, sort_order, created_at, updated_at, deleted_at, local_revision, cloud_revision)
@@ -178,7 +181,16 @@ export function createSyncRepo(db) {
             updated_at = excluded.updated_at,
             deleted_at = excluded.deleted_at,
             cloud_revision = excluded.cloud_revision
-        `).run(doc._id, doc.name, doc.parentId || null, doc.sortOrder || 0, doc.createdAt, doc.updatedAt, doc.deletedAt || null, doc.revision);
+        `).run(
+          String(doc._id),
+          String(doc.name ?? 'Untitled Folder'),
+          doc.parentId ?? null,
+          Number(doc.sortOrder ?? 0),
+          String(doc.createdAt ?? now),
+          String(doc.updatedAt ?? now),
+          doc.deletedAt ?? null,
+          Number(doc.revision ?? 1)
+        );
       } else if (entityType === 'note') {
         db.prepare(`
           INSERT INTO notes (id, title, content_json, content_text, folder_id, is_pinned, is_favorite, is_archived, is_encrypted, created_at, updated_at, deleted_at, local_revision, cloud_revision)
@@ -196,19 +208,19 @@ export function createSyncRepo(db) {
             deleted_at = excluded.deleted_at,
             cloud_revision = excluded.cloud_revision
         `).run(
-          doc._id,
-          doc.title || '',
-          doc.contentJson,
-          doc.contentText || '',
-          doc.folderId || null,
+          String(doc._id),
+          String(doc.title ?? ''),
+          String(doc.contentJson ?? '{"type":"doc","content":[{"type":"paragraph"}]}'),
+          String(doc.contentText ?? ''),
+          doc.folderId ?? null,
           doc.isPinned ? 1 : 0,
           doc.isFavorite ? 1 : 0,
           doc.isArchived ? 1 : 0,
           doc.isEncrypted ? 1 : 0,
-          doc.createdAt,
-          doc.updatedAt,
-          doc.deletedAt || null,
-          doc.revision
+          String(doc.createdAt ?? now),
+          String(doc.updatedAt ?? now),
+          doc.deletedAt ?? null,
+          Number(doc.revision ?? 1)
         );
       } else if (entityType === 'whiteboard') {
         db.prepare(`
@@ -224,16 +236,16 @@ export function createSyncRepo(db) {
             deleted_at = excluded.deleted_at,
             cloud_revision = excluded.cloud_revision
         `).run(
-          doc._id,
-          doc.title || 'Untitled Whiteboard',
-          doc.sceneJson || '{"elements":[],"appState":{},"files":{}}',
+          String(doc._id),
+          String(doc.title ?? 'Untitled Whiteboard'),
+          String(doc.sceneJson ?? '{"elements":[],"appState":{},"files":{}}'),
           doc.isPinned ? 1 : 0,
           doc.isFavorite ? 1 : 0,
           doc.isEncrypted ? 1 : 0,
-          doc.createdAt,
-          doc.updatedAt,
-          doc.deletedAt || null,
-          doc.revision
+          String(doc.createdAt ?? now),
+          String(doc.updatedAt ?? now),
+          doc.deletedAt ?? null,
+          Number(doc.revision ?? 1)
         );
       }
     },

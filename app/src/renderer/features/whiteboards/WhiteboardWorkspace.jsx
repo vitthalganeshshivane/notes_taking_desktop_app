@@ -5,6 +5,7 @@ import { Plus, Pin, Star, Trash2, Search, PenTool, CloudDownload, Upload, X, Loc
 import { useAppStore } from '../../stores/useAppStore.js';
 import { resolveAppearance } from '../../utils/theme.js';
 import { CS_LIBRARY_ITEMS } from './csLibrary.generated.js';
+import { PasswordInput } from '../../components/PasswordInput.jsx';
 
 if (typeof window !== 'undefined') {
   window.EXCALIDRAW_ASSET_PATH = './excalidraw-assets/';
@@ -308,19 +309,11 @@ export function WhiteboardWorkspace() {
                   >
                     <Lock size={28} style={{ color: 'var(--accent)' }} />
                     <div style={{ fontWeight: 600, fontSize: 15 }}>Whiteboard is Locked</div>
-                    <input
-                      type="password"
+                    <PasswordInput
                       placeholder="Enter vault password"
                       value={wbPassInput}
                       onChange={(e) => setWbPassInput(e.target.value)}
                       required
-                      style={{
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: 8,
-                        border: '1px solid var(--border-strong)',
-                        background: 'var(--bg-input)'
-                      }}
                     />
                     {wbUnlockErr && <div style={{ color: 'var(--danger)', fontSize: 12 }}>{wbUnlockErr}</div>}
                     <button type="submit" className="btn-primary" style={{ width: '100%' }}>

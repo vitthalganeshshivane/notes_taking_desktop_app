@@ -45,6 +45,7 @@ import {
   Lock
 } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore.js';
+import { PasswordInput } from '../../components/PasswordInput.jsx';
 
 export function NoteEditor() {
   const activeNote = useAppStore((s) => s.activeNote);
@@ -270,19 +271,11 @@ export function NoteEditor() {
         >
           <Lock size={28} style={{ color: 'var(--accent)' }} />
           <div style={{ fontWeight: 600, fontSize: 15 }}>"{activeNote.title || 'Untitled Note'}" is Locked</div>
-          <input
-            type="password"
+          <PasswordInput
             placeholder="Enter vault password"
             value={vaultPassInput}
             onChange={(e) => setVaultPassInput(e.target.value)}
             required
-            style={{
-              width: '100%',
-              padding: '8px 10px',
-              borderRadius: 8,
-              border: '1px solid var(--border-strong)',
-              background: 'var(--bg-input)'
-            }}
           />
           {unlockErr && <div style={{ color: 'var(--danger)', fontSize: 12 }}>{unlockErr}</div>}
           <button type="submit" className="btn-primary" style={{ width: '100%' }}>

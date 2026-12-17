@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Palette, HardDrive, Cloud, RefreshCw, AlertTriangle, Download, Upload, Trash2, Lock } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore.js';
+import { PasswordInput } from '../../components/PasswordInput.jsx';
 
 export function SettingsModal() {
   const settingsOpen = useAppStore((s) => s.settingsOpen);
@@ -444,19 +445,12 @@ export function SettingsModal() {
                               background: 'var(--bg-input)'
                             }}
                           />
-                          <input
-                            type="password"
+                          <PasswordInput
                             placeholder="New Account Password (min 8 chars)"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             minLength={8}
                             required
-                            style={{
-                              padding: '8px 10px',
-                              borderRadius: 8,
-                              border: '1px solid var(--border-strong)',
-                              background: 'var(--bg-input)'
-                            }}
                           />
                           <button
                             type="button"
@@ -491,19 +485,12 @@ export function SettingsModal() {
                     </>
                   ) : (
                     <>
-                      <input
-                        type="password"
+                      <PasswordInput
                         placeholder="Password (min 8 characters)"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
                         minLength={8}
-                        style={{
-                          padding: '8px 10px',
-                          borderRadius: 8,
-                          border: '1px solid var(--border-strong)',
-                          background: 'var(--bg-input)'
-                        }}
                       />
                       {authError && <div style={{ color: 'var(--danger)', fontSize: 12.5 }}>{authError}</div>}
                       <button type="submit" className="btn-primary" disabled={authBusy}>
@@ -774,18 +761,11 @@ export function SettingsModal() {
 
                 {!vaultStatus.configured ? (
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <input
-                      type="password"
+                    <PasswordInput
                       placeholder="Set Vault Password (min 6 chars)"
                       value={vaultPasswordInput}
                       onChange={(e) => setVaultPasswordInput(e.target.value)}
-                      style={{
-                        flex: 1,
-                        padding: '7px 10px',
-                        borderRadius: 8,
-                        border: '1px solid var(--border-strong)',
-                        background: 'var(--bg-input)'
-                      }}
+                      style={{ flex: 1 }}
                     />
                     <button
                       className="btn-primary"
@@ -813,18 +793,11 @@ export function SettingsModal() {
                         </button>
                       ) : (
                         <>
-                          <input
-                            type="password"
+                          <PasswordInput
                             placeholder="Vault Password"
                             value={vaultPasswordInput}
                             onChange={(e) => setVaultPasswordInput(e.target.value)}
-                            style={{
-                              flex: 1,
-                              padding: '7px 10px',
-                              borderRadius: 8,
-                              border: '1px solid var(--border-strong)',
-                              background: 'var(--bg-input)'
-                            }}
+                            style={{ flex: 1 }}
                           />
                           <button
                             className="btn-primary"
@@ -877,18 +850,11 @@ export function SettingsModal() {
                             background: 'var(--bg-input)'
                           }}
                         />
-                        <input
-                          type="password"
+                        <PasswordInput
                           placeholder="New Vault Password (min 6 chars)"
                           value={vaultNewPass}
                           onChange={(e) => setVaultNewPass(e.target.value)}
-                          style={{
-                            flex: 1,
-                            padding: '7px 10px',
-                            borderRadius: 8,
-                            border: '1px solid var(--border-strong)',
-                            background: 'var(--bg-input)'
-                          }}
+                          style={{ flex: 1 }}
                         />
                         <button
                           className="btn-primary"

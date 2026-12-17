@@ -5,6 +5,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { getDb } from '../config/database.js';
 import { hashToken, verifyAccessToken } from '../utils/tokens.js';
+import { getPublicBaseUrl } from './oauthRoutes.js';
 
 export const mcpRoutes = Router();
 
@@ -292,8 +293,10 @@ mcpRoutes.all('/', async (req, res, next) => {
 
     const user = await resolveMcpUser(req);
     if (!user) {
+      const base = getPublicBaseUrl(req);
+      res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`);
       return res.status(401).json({
-        error: 'Unauthorized. Pass your Notes MCP token as Authorization: Bearer notes_mcp_...'
+        error: 'Unauthorized. Authenticate via OAuth 2.1 or pass a valid Bearer token.'
       });
     }
 

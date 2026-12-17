@@ -10,6 +10,7 @@ import { accountRoutes } from './src/routes/accountRoutes.js';
 import { libraryRoutes } from './src/routes/libraryRoutes.js';
 import { vaultRoutes } from './src/routes/vaultRoutes.js';
 import { mcpRoutes } from './src/routes/mcpRoutes.js';
+import { oauthRoutes } from './src/routes/oauthRoutes.js';
 
 const app = express();
 
@@ -25,11 +26,13 @@ app.use(
 );
 
 app.use(express.json({ limit: '16mb' }));
+app.use(express.urlencoded({ extended: false }));
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+app.use('/', oauthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/backups', backupRoutes);

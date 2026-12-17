@@ -1,5 +1,6 @@
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import app from '../app.js';
 import { setTestDb } from '../src/config/database.js';
@@ -408,13 +409,84 @@ describe('Standalone Express Backend API', () => {
     });
     const { accessToken } = await signup.json();
 
-    // Unauthenticated /mcp -> 401
+    // Unauthenticated /mcp -> 401 with WWW-Authenticate resource_metadata
     const unauth = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' })
     });
     assert.equal(unauth.status, 401);
+    assert.ok(unauth.headers.get('www-authenticate')?.includes('.well-known/oauth-protected-resource'));
+
+    // Discovery metadata endpoints
+    const prmRes = await fetch(`${baseUrl}/.well-known/oauth-protected-resource`);
+    assert.equal(prmRes.status, 200);
+    const prm = await prmRes.json();
+    assert.ok(prm.authorization_servers.length >= 1);
+
+    const asmRes = await fetch(`${baseUrl}/.well-known/oauth-authorization-server`);
+    assert.equal(asmRes.status, 200);
+    const asm = await asmRes.json();
+    assert.ok(asm.registration_endpoint.endsWith('/oauth/register'));
+
+    // Dynamic Client Registration (RFC 7591)
+    const regRes = await fetch(`${baseUrl}/oauth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Gemini Test', redirect_uris: ['https://gemini.google.com/callback'] })
+    });
+    assert.equal(regRes.status, 201);
+    const regData = await regRes.json();
+    assert.ok(regData.client_id);
+
+    // PKCE Authorize -> Code -> Token Exchange
+    const verifier = 'test-pkce-code-verifier-1234567890abcdef';
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const authRes = await fetch(`${baseUrl}/oauth/authorize`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: regData.client_id,
+        redirect_uri: 'https://gemini.google.com/callback',
+        state: 'xyz',
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        email: 'mcp@example.com',
+        password: 'password123'
+      })
+    });
+    assert.equal(authRes.status, 302);
+    const location = new URL(authRes.headers.get('location'));
+    const code = location.searchParams.get('code');
+    assert.ok(code);
+    assert.equal(location.searchParams.get('state'), 'xyz');
+
+    const tokenExchange = await fetch(`${baseUrl}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        code_verifier: verifier,
+        redirect_uri: 'https://gemini.google.com/callback'
+      })
+    });
+    assert.equal(tokenExchange.status, 200);
+    const oauthTokens = await tokenExchange.json();
+    assert.ok(oauthTokens.access_token);
+
+    // Call /mcp tools/list using OAuth access_token
+    const oauthListRes = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${oauthTokens.access_token}`
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
+    });
+    assert.equal(oauthListRes.status, 200);
 
     // Generate personal MCP token
     const tokenRes = await fetch(`${baseUrl}/api/account/mcp-token`, {

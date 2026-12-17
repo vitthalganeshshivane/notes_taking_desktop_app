@@ -91,7 +91,9 @@ export const preferenceSetSchema = z.object({
     'autoBackupEnabled',
     'launchAtStartup',
     'minimizeToTray',
-    'syncServerUrl'
+    'syncServerUrl',
+    'autoSyncEnabled',
+    'autoSyncIntervalMinutes'
   ]),
   value: z.unknown()
 });

@@ -56,7 +56,9 @@ function loadState() {
       autoBackupEnabled: true,
       launchAtStartup: false,
       minimizeToTray: true,
-      syncServerUrl: 'https://notestakingdesktopapp.vercel.app'
+      syncServerUrl: 'https://notestakingdesktopapp.vercel.app',
+      autoSyncEnabled: true,
+      autoSyncIntervalMinutes: 1
     },
     folders: [{ id: folderId, name: 'Getting Started', parent_id: null, sort_order: 0, created_at: now, updated_at: now }],
     tags: [{ id: 'tag-design', name: 'design', color: '#007AFF', created_at: now, updated_at: now }],

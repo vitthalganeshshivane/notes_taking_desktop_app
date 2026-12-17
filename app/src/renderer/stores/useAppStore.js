@@ -18,7 +18,9 @@ export const useAppStore = create((set, get) => ({
     autoBackupEnabled: true,
     launchAtStartup: false,
     minimizeToTray: true,
-    syncServerUrl: 'https://notestakingdesktopapp.vercel.app'
+    syncServerUrl: 'https://notestakingdesktopapp.vercel.app',
+    autoSyncEnabled: true,
+    autoSyncIntervalMinutes: 1
   },
 
   folders: [],
@@ -386,8 +388,9 @@ export const useAppStore = create((set, get) => ({
     set({ syncStatus });
   },
 
-  async triggerSync() {
+  async triggerSync({ silent = false } = {}) {
     if (!api()) return;
+    if (get().syncStatus.isSyncing) return;
     set((s) => ({ syncStatus: { ...s.syncStatus, isSyncing: true } }));
     try {
       const res = await api().sync.now();
@@ -397,12 +400,14 @@ export const useAppStore = create((set, get) => ({
       await get().refreshSyncStatus();
       if (res.conflictsCreated > 0) {
         get().showToast(`Sync complete (${res.conflictsCreated} conflict copy created)`, 'warning');
-      } else if (!res.skipped) {
+      } else if (!res.skipped && !silent) {
         get().showToast('Synced with cloud');
       }
     } catch (err) {
       await get().refreshSyncStatus();
-      get().showToast(`Sync error: ${err.message}`, 'error');
+      if (!silent) {
+        get().showToast(`Sync error: ${err.message}`, 'error');
+      }
     }
   },
 

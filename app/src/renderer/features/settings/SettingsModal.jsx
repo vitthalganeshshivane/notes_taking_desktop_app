@@ -545,7 +545,7 @@ export function SettingsModal() {
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button className="btn-primary" onClick={triggerSync} disabled={syncStatus.isSyncing}>
+                      <button className="btn-primary" onClick={() => triggerSync({ silent: false })} disabled={syncStatus.isSyncing}>
                         <RefreshCw size={13} style={{ marginRight: 5 }} />
                         {syncStatus.isSyncing ? 'Syncing...' : 'Sync Now'}
                       </button>
@@ -559,6 +559,45 @@ export function SettingsModal() {
                       >
                         Sign Out
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Auto-Sync Settings Card */}
+                  <div
+                    style={{
+                      padding: 12,
+                      borderRadius: 10,
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-hairline)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 10
+                    }}
+                  >
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 500 }}>
+                      <input
+                        type="checkbox"
+                        checked={preferences.autoSyncEnabled !== false}
+                        onChange={(e) => setPreference('autoSyncEnabled', e.target.checked)}
+                      />
+                      Auto-Sync in background
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Every:</span>
+                      {[1, 2, 3].map((mins) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          className={(preferences.autoSyncIntervalMinutes || 1) === mins ? 'btn-primary' : 'btn-secondary'}
+                          style={{ padding: '4px 10px', fontSize: 12 }}
+                          disabled={preferences.autoSyncEnabled === false}
+                          onClick={() => setPreference('autoSyncIntervalMinutes', mins)}
+                        >
+                          {mins} min
+                        </button>
+                      ))}
                     </div>
                   </div>
 

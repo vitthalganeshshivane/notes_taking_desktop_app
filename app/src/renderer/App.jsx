@@ -17,6 +17,8 @@ export function App() {
   const createNote = useAppStore((s) => s.createNote);
   const setFindOpen = useAppStore((s) => s.setFindOpen);
   const openSettings = useAppStore((s) => s.openSettings);
+  const triggerSync = useAppStore((s) => s.triggerSync);
+  const syncConnected = useAppStore((s) => s.syncStatus.connected);
   const toast = useAppStore((s) => s.toast);
 
   const [sidebarWidth, setSidebarWidth] = useState(224);
@@ -90,6 +92,28 @@ export function App() {
     if (preferences.sidebarWidth) setSidebarWidth(preferences.sidebarWidth);
     if (preferences.notesListWidth) setListWidth(preferences.notesListWidth);
   }, [preferences.sidebarWidth, preferences.notesListWidth]);
+
+  // Configurable Auto-Sync (1, 2, or 3 minutes) when signed in
+  useEffect(() => {
+    if (!syncConnected || !preferences.autoSyncEnabled) return;
+    const mins = [1, 2, 3].includes(Number(preferences.autoSyncIntervalMinutes))
+      ? Number(preferences.autoSyncIntervalMinutes)
+      : 1;
+    const intervalMs = mins * 60 * 1000;
+
+    const initialTimer = setTimeout(() => {
+      triggerSync({ silent: true });
+    }, 2000);
+
+    const intervalId = setInterval(() => {
+      triggerSync({ silent: true });
+    }, intervalMs);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(intervalId);
+    };
+  }, [syncConnected, preferences.autoSyncEnabled, preferences.autoSyncIntervalMinutes]);
 
   useEffect(() => {
     if (!dragging) return;

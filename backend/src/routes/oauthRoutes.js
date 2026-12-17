@@ -107,8 +107,9 @@ oauthRoutes.post('/oauth/register', async (req, res, next) => {
     const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
     const clientName = typeof body.client_name === 'string' ? body.client_name : 'MCP Client';
     const clientId = `mcp_client_${crypto.randomBytes(12).toString('hex')}`;
-    const authMethod = body.token_endpoint_auth_method || 'none';
+    const authMethod = body.token_endpoint_auth_method || 'client_secret_post';
     const clientSecret = authMethod === 'none' ? undefined : crypto.randomBytes(24).toString('hex');
+    const issuedAt = Math.floor(Date.now() / 1000);
 
     const db = await getDb();
     await db.collection('oauth_clients').insertOne({
@@ -122,13 +123,17 @@ oauthRoutes.post('/oauth/register', async (req, res, next) => {
 
     const resp = {
       client_id: clientId,
+      client_id_issued_at: issuedAt,
       client_name: clientName,
       redirect_uris: redirectUris,
-      grant_types: ['authorization_code', 'refresh_token'],
-      response_types: ['code'],
+      grant_types: Array.isArray(body.grant_types) ? body.grant_types : ['authorization_code', 'refresh_token'],
+      response_types: Array.isArray(body.response_types) ? body.response_types : ['code'],
       token_endpoint_auth_method: authMethod
     };
-    if (clientSecret) resp.client_secret = clientSecret;
+    if (clientSecret) {
+      resp.client_secret = clientSecret;
+      resp.client_secret_expires_at = 0;
+    }
     return res.status(201).json(resp);
   } catch (err) {
     return next(err);

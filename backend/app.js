@@ -15,7 +15,16 @@ import { oauthRoutes } from './src/routes/oauthRoutes.js';
 const app = express();
 
 app.set('trust proxy', 1);
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'form-action': ["'self'", 'https:', 'http:']
+      }
+    }
+  })
+);
 
 const allowedOrigins = env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
 app.use(

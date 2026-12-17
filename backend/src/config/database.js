@@ -37,6 +37,7 @@ export async function ensureIndexes(db) {
   await db.collection('icon_libraries').createIndex({ category: 1, orderIndex: 1 });
   await db.collection('otp_codes').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   await db.collection('vault_keys').createIndex({ userId: 1 }, { unique: true });
+  await db.collection('mcp_tokens').createIndex({ userId: 1 });
 }
 
 export function setTestDb(dbInstance) {

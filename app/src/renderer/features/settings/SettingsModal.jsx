@@ -30,6 +30,7 @@ export function SettingsModal() {
   const [vaultOtpCode, setVaultOtpCode] = useState('');
   const [vaultNewPass, setVaultNewPass] = useState('');
   const [vaultMsg, setVaultMsg] = useState('');
+  const [mcpToken, setMcpToken] = useState('');
   const [serverUrl, setServerUrl] = useState(preferences.syncServerUrl || 'https://notestakingdesktopapp.vercel.app');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -670,6 +671,82 @@ export function SettingsModal() {
                     >
                       <Trash2 size={13} style={{ marginRight: 5 }} /> Delete Cloud Account
                     </button>
+                  </div>
+
+                  {/* Gemini MCP Connector Card */}
+                  <div
+                    style={{
+                      padding: 14,
+                      borderRadius: 12,
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-hairline)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>Connect to Gemini (MCP Server)</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                      Use URL{' '}
+                      <code style={{ background: 'var(--bg-input)', padding: '2px 5px', borderRadius: 4 }}>
+                        {(syncStatus.account?.server_url || 'https://notestakingdesktopapp.vercel.app').replace(/\/+$/, '')}/mcp
+                      </code>{' '}
+                      in Gemini Custom Connectors with a personal Bearer token:
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        className="btn-primary"
+                        onClick={async () => {
+                          try {
+                            const res = await window.electronAPI.sync.generateMcpToken();
+                            setMcpToken(res.token);
+                            navigator.clipboard?.writeText(res.token);
+                            showToast('MCP token generated & copied!');
+                          } catch (err) {
+                            showToast(err.message, 'error');
+                          }
+                        }}
+                      >
+                        Generate Gemini MCP Token
+                      </button>
+                      <button
+                        className="btn-secondary"
+                        onClick={() => {
+                          const url = `${(syncStatus.account?.server_url || 'https://notestakingdesktopapp.vercel.app').replace(/\/+$/, '')}/mcp`;
+                          navigator.clipboard?.writeText(url);
+                          showToast('MCP URL copied!');
+                        }}
+                      >
+                        Copy MCP URL
+                      </button>
+                      {mcpToken && (
+                        <button
+                          className="btn-secondary"
+                          onClick={async () => {
+                            await window.electronAPI.sync.revokeMcpToken();
+                            setMcpToken('');
+                            showToast('MCP token revoked');
+                          }}
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                    {mcpToken && (
+                      <div
+                        style={{
+                          padding: 8,
+                          borderRadius: 6,
+                          background: 'var(--bg-input)',
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 11.5,
+                          wordBreak: 'break-all',
+                          userSelect: 'text'
+                        }}
+                      >
+                        Authorization: Bearer {mcpToken}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

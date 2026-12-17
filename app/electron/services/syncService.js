@@ -323,6 +323,14 @@ export function createSyncService({ syncRepo, notesRepo, tokenStore }) {
         method: 'POST',
         body: { otp }
       });
+    },
+
+    async generateMcpToken() {
+      return await withAuthRequest('/api/account/mcp-token', { method: 'POST' });
+    },
+
+    async revokeMcpToken() {
+      return await withAuthRequest('/api/account/mcp-token', { method: 'DELETE' });
     }
   };
 }

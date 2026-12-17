@@ -62,6 +62,8 @@ const CHANNELS = {
   SYNC_RESTORE_CLOUD_BACKUP: 'sync:restoreCloudBackup',
   SYNC_EXPORT_ACCOUNT: 'sync:exportAccount',
   SYNC_DELETE_ACCOUNT: 'sync:deleteAccount',
+  SYNC_GENERATE_MCP_TOKEN: 'sync:generateMcpToken',
+  SYNC_REVOKE_MCP_TOKEN: 'sync:revokeMcpToken',
 
   LIBRARIES_GET_CATEGORIES: 'libraries:getCategories',
   LIBRARIES_GET_ITEMS: 'libraries:getItems',
@@ -154,7 +156,9 @@ const api = {
     listCloudBackups: () => ipcRenderer.invoke(CHANNELS.SYNC_LIST_CLOUD_BACKUPS),
     restoreCloudBackup: (id) => ipcRenderer.invoke(CHANNELS.SYNC_RESTORE_CLOUD_BACKUP, id),
     exportAccount: () => ipcRenderer.invoke(CHANNELS.SYNC_EXPORT_ACCOUNT),
-    deleteAccount: () => ipcRenderer.invoke(CHANNELS.SYNC_DELETE_ACCOUNT)
+    deleteAccount: () => ipcRenderer.invoke(CHANNELS.SYNC_DELETE_ACCOUNT),
+    generateMcpToken: () => ipcRenderer.invoke(CHANNELS.SYNC_GENERATE_MCP_TOKEN),
+    revokeMcpToken: () => ipcRenderer.invoke(CHANNELS.SYNC_REVOKE_MCP_TOKEN)
   },
   libraries: {
     getCategories: () => ipcRenderer.invoke(CHANNELS.LIBRARIES_GET_CATEGORIES),

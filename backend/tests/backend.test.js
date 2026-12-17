@@ -399,4 +399,45 @@ describe('Standalone Express Backend API', () => {
       globalThis.fetch = origFetch;
     }
   });
+
+  it('exposes stateless Streamable HTTP MCP server at /mcp with personal token auth', async () => {
+    const signup = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'mcp@example.com', password: 'password123', displayName: 'MCP' })
+    });
+    const { accessToken } = await signup.json();
+
+    // Unauthenticated /mcp -> 401
+    const unauth = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' })
+    });
+    assert.equal(unauth.status, 401);
+
+    // Generate personal MCP token
+    const tokenRes = await fetch(`${baseUrl}/api/account/mcp-token`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    assert.equal(tokenRes.status, 201);
+    const { token } = await tokenRes.json();
+    assert.ok(token.startsWith('notes_mcp_'));
+
+    // Call tools/list via Streamable HTTP MCP
+    const listRes = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
+    });
+    assert.equal(listRes.status, 200);
+    const listText = await listRes.text();
+    assert.ok(listText.includes('create_note'));
+    assert.ok(listText.includes('create_whiteboard'));
+  });
 });

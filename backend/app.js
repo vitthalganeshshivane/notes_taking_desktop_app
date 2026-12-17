@@ -9,6 +9,7 @@ import { backupRoutes } from './src/routes/backupRoutes.js';
 import { accountRoutes } from './src/routes/accountRoutes.js';
 import { libraryRoutes } from './src/routes/libraryRoutes.js';
 import { vaultRoutes } from './src/routes/vaultRoutes.js';
+import { mcpRoutes } from './src/routes/mcpRoutes.js';
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use('/api/backups', backupRoutes);
 app.use('/api/account', accountRoutes);
 app.use('/api/libraries', libraryRoutes);
 app.use('/api/vault', vaultRoutes);
+app.use('/mcp', mcpRoutes);
 
 app.use(errorHandler);
 

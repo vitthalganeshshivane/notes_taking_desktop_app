@@ -70,6 +70,8 @@ export const IPC_CHANNELS = Object.freeze({
   SYNC_RESTORE_CLOUD_BACKUP: 'sync:restoreCloudBackup',
   SYNC_EXPORT_ACCOUNT: 'sync:exportAccount',
   SYNC_DELETE_ACCOUNT: 'sync:deleteAccount',
+  SYNC_GENERATE_MCP_TOKEN: 'sync:generateMcpToken',
+  SYNC_REVOKE_MCP_TOKEN: 'sync:revokeMcpToken',
 
   // Cloud Icon Libraries
   LIBRARIES_GET_CATEGORIES: 'libraries:getCategories',

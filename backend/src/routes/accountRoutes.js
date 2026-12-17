@@ -1,6 +1,9 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../config/database.js';
+import { env } from '../config/env.js';
 import { requireAuth } from '../middleware/auth.js';
+import { hashToken } from '../utils/tokens.js';
 
 export const accountRoutes = Router();
 
@@ -34,9 +37,46 @@ accountRoutes.delete('/', async (req, res, next) => {
       db.collection('tags').deleteMany({ userId }),
       db.collection('cloud_backups').deleteMany({ userId }),
       db.collection('refresh_tokens').deleteMany({ userId }),
+      db.collection('mcp_tokens').deleteMany({ userId }),
       db.collection('users').deleteOne({ _id: userId })
     ]);
     return res.json({ deleted: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+accountRoutes.post('/mcp-token', async (req, res, next) => {
+  try {
+    const db = await getDb();
+    const rawToken = `notes_mcp_${crypto.randomBytes(24).toString('hex')}`;
+    const tokenHash = hashToken(rawToken);
+    const now = new Date().toISOString();
+
+    await db.collection('mcp_tokens').deleteMany({ userId: req.user.id });
+    await db.collection('mcp_tokens').insertOne({
+      _id: tokenHash,
+      userId: req.user.id,
+      email: req.user.email,
+      createdAt: now
+    });
+
+    const base = env.APPLICATION_URL.replace(/\/+$/, '');
+    return res.status(201).json({
+      token: rawToken,
+      mcpUrl: `${base}/mcp`,
+      createdAt: now
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+accountRoutes.delete('/mcp-token', async (req, res, next) => {
+  try {
+    const db = await getDb();
+    await db.collection('mcp_tokens').deleteMany({ userId: req.user.id });
+    return res.json({ revoked: true });
   } catch (err) {
     return next(err);
   }

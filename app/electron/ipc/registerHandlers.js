@@ -307,6 +307,8 @@ export function registerIpcHandlers({
   ipcMain.handle(IPC_CHANNELS.SYNC_RESTORE_CLOUD_BACKUP, (_e, id) => syncService.restoreCloudBackup(uuidSchema.parse(id)));
   ipcMain.handle(IPC_CHANNELS.SYNC_EXPORT_ACCOUNT, () => syncService.exportAccount());
   ipcMain.handle(IPC_CHANNELS.SYNC_DELETE_ACCOUNT, () => syncService.deleteAccount());
+  ipcMain.handle(IPC_CHANNELS.SYNC_GENERATE_MCP_TOKEN, () => syncService.generateMcpToken());
+  ipcMain.handle(IPC_CHANNELS.SYNC_REVOKE_MCP_TOKEN, () => syncService.revokeMcpToken());
 
   // Cloud Icon Libraries
   ipcMain.handle(IPC_CHANNELS.LIBRARIES_GET_CATEGORIES, () => syncService.getLibraryCategories());

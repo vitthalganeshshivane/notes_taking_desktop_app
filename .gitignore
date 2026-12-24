@@ -12,3 +12,5 @@ test-results/
 playwright-report/
 .DS_Store
 Thumbs.db
+app/src-tauri/target/
+app/src-tauri/gen/

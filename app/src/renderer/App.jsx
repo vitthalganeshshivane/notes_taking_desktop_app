@@ -80,11 +80,19 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
 
+    const onWheel = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.defaultPrevented) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+
     return () => {
       media.removeEventListener('change', onMediaChange);
       unsubMax?.();
       unsubMenu?.();
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('wheel', onWheel);
     };
   }, []);
 

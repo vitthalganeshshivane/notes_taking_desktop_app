@@ -51,7 +51,7 @@ export function TopToolbar() {
   const nextTheme = preferences.designLanguage === 'liquid-glass' ? 'sequoia' : 'liquid-glass';
 
   return (
-    <header className="top-toolbar" style={{ paddingLeft: isMac ? '78px' : '12px' }}>
+    <header className="top-toolbar" data-tauri-drag-region style={{ paddingLeft: isMac ? '78px' : '12px' }}>
       <div className="toolbar-group">
         {workspaceMode === 'notes' && (
           <button

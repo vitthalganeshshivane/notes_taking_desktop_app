@@ -318,6 +318,7 @@ function buildMcpServer(db, userId) {
       const summary = filtered.slice(0, limit).map((n) => ({
         id: n._id,
         title: n.title || 'Untitled Note',
+        folderId: n.folderId || null,
         snippet: n.isEncrypted ? '[Encrypted Note]' : (n.contentText || '').slice(0, 160),
         isPinned: Boolean(n.isPinned),
         isEncrypted: Boolean(n.isEncrypted),
@@ -345,7 +346,13 @@ function buildMcpServer(db, userId) {
           {
             type: 'text',
             text: JSON.stringify(
-              { id: note._id, title: note.title, content: note.contentText, updatedAt: note.updatedAt },
+              {
+                id: note._id,
+                title: note.title,
+                folderId: note.folderId || null,
+                content: note.contentText,
+                updatedAt: note.updatedAt
+              },
               null,
               2
             )
@@ -360,9 +367,10 @@ function buildMcpServer(db, userId) {
     'Create a new note that syncs to the desktop app',
     {
       title: z.string().min(1).max(300),
-      content: z.string().max(200000)
+      content: z.string().max(200000),
+      folderId: z.string().nullable().optional()
     },
-    async ({ title, content }) => {
+    async ({ title, content, folderId }) => {
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       const syncSeq = await nextSyncSeq(db, userId);
@@ -373,7 +381,7 @@ function buildMcpServer(db, userId) {
         title,
         contentJson: textToTiptapJson(content),
         contentText: content,
-        folderId: null,
+        folderId: folderId || null,
         isPinned: false,
         isFavorite: false,
         isArchived: false,
@@ -393,13 +401,14 @@ function buildMcpServer(db, userId) {
 
   server.tool(
     'update_note',
-    'Update an existing unencrypted note title or content',
+    'Update an existing unencrypted note title, content, or folder',
     {
       noteId: z.string().min(1),
       title: z.string().optional(),
-      content: z.string().optional()
+      content: z.string().optional(),
+      folderId: z.string().nullable().optional()
     },
-    async ({ noteId, title, content }) => {
+    async ({ noteId, title, content, folderId }) => {
       const existing = await db.collection('notes').findOne({ _id: noteId, userId });
       if (!existing) {
         return { content: [{ type: 'text', text: 'Note not found.' }], isError: true };
@@ -415,12 +424,100 @@ function buildMcpServer(db, userId) {
         title: title !== undefined ? title : existing.title,
         contentJson: content !== undefined ? textToTiptapJson(content) : existing.contentJson,
         contentText: content !== undefined ? content : existing.contentText,
+        folderId: folderId !== undefined ? folderId : (existing.folderId ?? null),
         updatedAt: now,
         revision: (existing.revision || 1) + 1,
         syncSeq
       };
       await db.collection('notes').replaceOne({ _id: noteId, userId }, updated);
       return { content: [{ type: 'text', text: `Updated note "${updated.title}".` }] };
+    }
+  );
+
+  server.tool(
+    'list_folders',
+    'List all folders in the user workspace so notes can be organized into folders',
+    {},
+    async () => {
+      const folders = await db
+        .collection('folders')
+        .find({ userId, deletedAt: null })
+        .sort({ sortOrder: 1, name: 1 })
+        .toArray();
+      const summary = folders.map((f) => ({
+        id: f._id,
+        name: f.name,
+        parentId: f.parentId || null,
+        updatedAt: f.updatedAt
+      }));
+      return { content: [{ type: 'text', text: JSON.stringify(summary, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    'create_folder',
+    'Create a new folder in the user workspace',
+    {
+      name: z.string().min(1).max(200),
+      parentId: z.string().nullable().optional()
+    },
+    async ({ name, parentId }) => {
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const syncSeq = await nextSyncSeq(db, userId);
+      const doc = {
+        _id: id,
+        userId,
+        name: name.trim(),
+        parentId: parentId || null,
+        sortOrder: 0,
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+        revision: 1,
+        syncSeq
+      };
+      await db.collection('folders').insertOne(doc);
+      return {
+        content: [{ type: 'text', text: `Created folder "${doc.name}" (id: ${id}).` }]
+      };
+    }
+  );
+
+  server.tool(
+    'move_note',
+    'Move a note into a folder (or pass folderId: null to move it to All Notes root)',
+    {
+      noteId: z.string().min(1),
+      folderId: z.string().nullable()
+    },
+    async ({ noteId, folderId }) => {
+      const existing = await db.collection('notes').findOne({ _id: noteId, userId });
+      if (!existing) {
+        return { content: [{ type: 'text', text: 'Note not found.' }], isError: true };
+      }
+      if (folderId) {
+        const folder = await db.collection('folders').findOne({ _id: folderId, userId, deletedAt: null });
+        if (!folder) {
+          return { content: [{ type: 'text', text: 'Target folder not found.' }], isError: true };
+        }
+      }
+      const now = new Date().toISOString();
+      const syncSeq = await nextSyncSeq(db, userId);
+      await db.collection('notes').updateOne(
+        { _id: noteId, userId },
+        {
+          $set: {
+            folderId: folderId || null,
+            updatedAt: now,
+            revision: (existing.revision || 1) + 1,
+            syncSeq
+          }
+        }
+      );
+      return {
+        content: [{ type: 'text', text: `Moved note "${existing.title}" to ${folderId ? `folder ${folderId}` : 'root'}.` }]
+      };
     }
   );
 

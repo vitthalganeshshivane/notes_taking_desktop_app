@@ -5,6 +5,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { getDb } from '../config/database.js';
 import { hashToken, verifyAccessToken } from '../utils/tokens.js';
+import { markdownToTiptapJson } from '../utils/markdownToTiptap.js';
 import { getPublicBaseUrl } from './oauthRoutes.js';
 
 export const mcpRoutes = Router();
@@ -33,20 +34,7 @@ async function resolveMcpUser(req) {
 }
 
 function textToTiptapJson(text) {
-  const paragraphs = String(text || '')
-    .split(/\r?\n\r?\n/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-
-  const content =
-    paragraphs.length > 0
-      ? paragraphs.map((p) => ({
-          type: 'paragraph',
-          content: [{ type: 'text', text: p }]
-        }))
-      : [{ type: 'paragraph' }];
-
-  return JSON.stringify({ type: 'doc', content });
+  return markdownToTiptapJson(text);
 }
 
 async function nextSyncSeq(db, userId) {

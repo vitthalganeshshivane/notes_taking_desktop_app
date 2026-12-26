@@ -1026,6 +1026,12 @@ pub fn notes_export_markdown_to_file(file_path: String, markdown: String) -> Res
 }
 
 #[tauri::command]
+pub fn notes_export_binary_file(file_path: String, bytes: Vec<u8>) -> Result<Value, String> {
+    fs::write(&file_path, &bytes).map_err(|e| e.to_string())?;
+    Ok(json!({ "canceled": false, "filePath": file_path }))
+}
+
+#[tauri::command]
 pub fn notes_import_markdown_from_file(state: State<AppState>, file_path: String, folder_id: Option<String>) -> Result<Value, String> {
     let md = fs::read_to_string(&file_path).map_err(|e| e.to_string())?;
     let mut lines = md.lines();

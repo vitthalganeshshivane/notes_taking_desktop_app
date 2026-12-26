@@ -164,6 +164,7 @@ pub fn run() {
             commands_sync::backups_export_workspace_to_file,
             commands_sync::backups_import_workspace_from_file,
             commands_sync::notes_export_markdown_to_file,
+            commands_sync::notes_export_binary_file,
             commands_sync::notes_import_markdown_from_file,
             commands_sync::attachments_list_for_note
         ])

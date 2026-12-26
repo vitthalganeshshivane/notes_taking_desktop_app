@@ -65,6 +65,17 @@ export function installTauriBridgeAPI() {
         if (!filePath) return { canceled: true };
         return call('notes_export_markdown_to_file', { filePath, markdown });
       },
+      exportDocx: async ({ title, blob }) => {
+        const safeName = (title || 'note').replace(/[<>:"/\\|?*]+/g, '_').slice(0, 60);
+        const filePath = await save({
+          title: 'Export Note as Word Document',
+          defaultPath: `${safeName}.docx`,
+          filters: [{ name: 'Word Document', extensions: ['docx'] }]
+        });
+        if (!filePath) return { canceled: true };
+        const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
+        return call('notes_export_binary_file', { filePath, bytes });
+      },
       importMarkdown: async (folderId) => {
         const selected = await open({
           title: 'Import Markdown File',

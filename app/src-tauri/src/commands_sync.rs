@@ -152,7 +152,7 @@ fn enqueue_all_unsynced(conn: &Connection) -> i64 {
         }
     }
 
-    if let Ok(mut stmt) = conn.prepare("SELECT id, title, content_json, content_text, folder_id, is_pinned, is_favorite, is_archived, is_encrypted, created_at, updated_at, deleted_at, local_revision, cloud_revision FROM notes WHERE cloud_revision = 0") {
+    if let Ok(mut stmt) = conn.prepare("SELECT id, title, content_json, content_text, folder_id, is_pinned, is_favorite, is_archived, is_encrypted, created_at, updated_at, deleted_at, local_revision, cloud_revision FROM notes WHERE cloud_revision = 0 AND is_conflict_copy = 0") {
         if let Ok(rows) = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -429,7 +429,14 @@ async fn do_sync_now(state: &AppState) -> Result<Value, String> {
                                     let l_json = local_note["content_json"].as_str().unwrap_or("");
                                     let s_title = server_doc["title"].as_str().unwrap_or("");
                                     let s_json = server_doc["contentJson"].as_str().unwrap_or("");
-                                    if l_title != s_title || l_json != s_json {
+                                    let json_equal = match (
+                                        serde_json::from_str::<Value>(l_json),
+                                        serde_json::from_str::<Value>(s_json),
+                                    ) {
+                                        (Ok(a), Ok(b)) => a == b,
+                                        _ => l_json == s_json,
+                                    };
+                                    if l_title != s_title || !json_equal {
                                         let cid = Uuid::new_v4().to_string();
                                         let now = Utc::now().to_rfc3339();
                                         let _ = conn.execute(
@@ -687,10 +694,16 @@ pub fn sync_resolve_conflict(state: State<AppState>, payload: Value) -> Result<V
     let now = Utc::now().to_rfc3339();
 
     if resolution == "discard_conflict" {
-        conn.execute("UPDATE notes SET deleted_at = ?, updated_at = ?, local_revision = local_revision + 1 WHERE id = ?", params![now, now, conflict_id])
-            .map_err(|e| e.to_string())?;
-        if let Some(n) = fetch_note_by_id(&conn, conflict_id) {
-            enqueue_sync(&conn, "note", conflict_id, "upsert", &n);
+        let cloud_rev = conflict.get("cloud_revision").and_then(|v| v.as_i64()).unwrap_or(0);
+        if cloud_rev == 0 {
+            conn.execute("DELETE FROM notes WHERE id = ?", params![conflict_id])
+                .map_err(|e| e.to_string())?;
+        } else {
+            conn.execute("UPDATE notes SET deleted_at = ?, updated_at = ?, local_revision = local_revision + 1 WHERE id = ?", params![now, now, conflict_id])
+                .map_err(|e| e.to_string())?;
+            if let Some(n) = fetch_note_by_id(&conn, conflict_id) {
+                enqueue_sync(&conn, "note", conflict_id, "upsert", &n);
+            }
         }
     } else if resolution == "keep_conflict_as_primary" {
         if let Some(primary_id) = conflict.get("conflict_of_id").and_then(|v| v.as_str()) {

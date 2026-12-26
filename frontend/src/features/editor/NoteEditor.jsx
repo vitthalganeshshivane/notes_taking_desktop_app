@@ -42,8 +42,11 @@ import {
   Hash,
   X,
   AlertTriangle,
-  Lock
+  Lock,
+  FileText,
+  ChevronDown
 } from 'lucide-react';
+import { buildDocxBlob, exportNoteToPdf } from '../../utils/exportNote.js';
 import { useAppStore } from '../../stores/useAppStore.js';
 import { PasswordInput } from '../../components/PasswordInput.jsx';
 
@@ -74,6 +77,7 @@ export function NoteEditor() {
   const [replaceQuery, setReplaceQuery] = useState('');
   const [colorMenuOpen, setColorMenuOpen] = useState(false);
   const [highlightMenuOpen, setHighlightMenuOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   const TEXT_COLORS = [
     { label: 'Default', value: null },
@@ -177,6 +181,7 @@ export function NoteEditor() {
   };
 
   const handleExportMarkdown = async () => {
+    setExportMenuOpen(false);
     if (!activeNote || !editor || !window.electronAPI) return;
     const md = editor.getMarkdown ? editor.getMarkdown() : editor.getText();
     const res = await window.electronAPI.notes.exportMarkdown({
@@ -184,6 +189,50 @@ export function NoteEditor() {
       markdown: `# ${title || 'Untitled'}\n\n${md}`
     });
     if (!res.canceled) showToast('Exported Markdown');
+  };
+
+  const handleExportPdf = () => {
+    setExportMenuOpen(false);
+    if (!activeNote || !editor) return;
+    exportNoteToPdf({
+      title: title || 'Untitled',
+      html: editor.getHTML(),
+      tags: activeNote.tags || [],
+      updatedAt: activeNote.updated_at
+    });
+  };
+
+  const handleExportDocx = async () => {
+    setExportMenuOpen(false);
+    if (!activeNote || !editor) return;
+    try {
+      const blob = await buildDocxBlob({
+        title: title || 'Untitled',
+        tiptapJson: editor.getJSON(),
+        tags: activeNote.tags || [],
+        updatedAt: activeNote.updated_at
+      });
+      if (window.electronAPI?.notes?.exportDocx) {
+        const res = await window.electronAPI.notes.exportDocx({
+          title: title || 'Untitled',
+          blob
+        });
+        if (!res?.canceled) showToast('Exported Word (.docx)');
+      } else {
+        const safe = (title || 'note').replace(/[<>:"/\\|?*]+/g, '_').slice(0, 60);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safe}.docx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Exported Word (.docx)');
+      }
+    } catch (err) {
+      showToast(`Word export failed: ${err.message}`, 'error');
+    }
   };
 
   const handleImportMarkdown = async () => {
@@ -309,15 +358,39 @@ export function NoteEditor() {
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, position: 'relative' }}>
           <button className="toolbar-btn" onClick={handleImportMarkdown} title="Import Markdown">
             <Upload size={13} />
             <span>Import .md</span>
           </button>
-          <button className="toolbar-btn" onClick={handleExportMarkdown} title="Export Markdown">
-            <Download size={13} />
-            <span>Export .md</span>
-          </button>
+          <div style={{ position: 'relative' }}>
+            <button
+              className={`toolbar-btn ${exportMenuOpen ? 'is-active' : ''}`}
+              onClick={() => setExportMenuOpen((v) => !v)}
+              title="Export Note (PDF, Word, Markdown)"
+            >
+              <Download size={13} />
+              <span>Export</span>
+              <ChevronDown size={12} />
+            </button>
+            {exportMenuOpen && (
+              <div
+                className="context-menu"
+                style={{ position: 'absolute', right: 0, top: 32, minWidth: 185, zIndex: 80 }}
+                onMouseLeave={() => setExportMenuOpen(false)}
+              >
+                <button className="context-menu-item" onClick={handleExportPdf}>
+                  <FileText size={13} /> Export as PDF (.pdf)
+                </button>
+                <button className="context-menu-item" onClick={handleExportDocx}>
+                  <FileText size={13} /> Export as Word (.docx)
+                </button>
+                <button className="context-menu-item" onClick={handleExportMarkdown}>
+                  <Download size={13} /> Export as Markdown (.md)
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

@@ -481,6 +481,18 @@ export function installWebBridgeAPI() {
         triggerDownload(`${safe}.md`, markdown || '', 'text/markdown;charset=utf-8');
         return { canceled: false };
       },
+      exportDocx: async ({ title, blob }) => {
+        const safe = (title || 'note').replace(/[<>:"/\\|?*]+/g, '_').slice(0, 60);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safe}.docx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return { canceled: false };
+      },
       importMarkdown: async (folderId) => {
         const file = await pickFile('.md,.markdown,.txt');
         if (!file) return { canceled: true };

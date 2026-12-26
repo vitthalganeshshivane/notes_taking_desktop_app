@@ -144,6 +144,11 @@ export const useAppStore = create((set, get) => ({
 
   async selectWhiteboard(id) {
     set({ selectedWhiteboardId: id });
+    if (typeof window !== 'undefined' && window.innerWidth <= 640) {
+      set((s) => ({
+        preferences: { ...s.preferences, notesListCollapsed: true, sidebarCollapsed: true }
+      }));
+    }
     if (!api()?.whiteboards || !id) {
       set({ activeWhiteboard: null });
       return;
@@ -242,11 +247,25 @@ export const useAppStore = create((set, get) => ({
 
   async selectCollection(collection, { folderId = null, tagId = null } = {}) {
     set({ collection, selectedFolderId: folderId, selectedTagId: tagId });
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
+      set((s) => ({
+        preferences: {
+          ...s.preferences,
+          sidebarCollapsed: true,
+          ...(window.innerWidth <= 640 ? { notesListCollapsed: false } : {})
+        }
+      }));
+    }
     await get().loadNotes();
   },
 
   async selectNote(noteId) {
     set({ selectedNoteId: noteId });
+    if (typeof window !== 'undefined' && window.innerWidth <= 640) {
+      set((s) => ({
+        preferences: { ...s.preferences, notesListCollapsed: true, sidebarCollapsed: true }
+      }));
+    }
     if (!api() || !noteId) {
       set({ activeNote: null });
       return;

@@ -39,7 +39,13 @@ export function App() {
 
   useEffect(() => {
     if (!authenticated) return;
-    initialize();
+    initialize().then(() => {
+      if (window.innerWidth <= 1024) {
+        useAppStore.setState((s) => ({
+          preferences: { ...s.preferences, sidebarCollapsed: true }
+        }));
+      }
+    });
 
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const onMediaChange = () => {
@@ -177,9 +183,13 @@ export function App() {
           <div className="app-workspace">
             {!preferences.sidebarCollapsed && (
               <>
+                <div
+                  className="mobile-drawer-backdrop"
+                  onClick={() => setPreference('sidebarCollapsed', true)}
+                />
                 <Sidebar width={sidebarWidth} />
                 <div
-                  className={`pane-resizer ${dragging?.type === 'sidebar' ? 'is-dragging' : ''}`}
+                  className={`pane-resizer resizer-sidebar ${dragging?.type === 'sidebar' ? 'is-dragging' : ''}`}
                   onMouseDown={(e) => setDragging({ type: 'sidebar', startX: e.clientX, startW: sidebarWidth })}
                 />
               </>

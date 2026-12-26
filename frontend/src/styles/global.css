@@ -17,6 +17,7 @@ body,
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   font-family: var(--font-sans);
   font-size: var(--text-base);
@@ -702,4 +703,114 @@ button {
 .btn-danger:hover {
   background: var(--danger);
   color: #ffffff;
+}
+
+/* Responsive: Mobile, Tablet & Laptop */
+.mobile-drawer-backdrop {
+  display: none;
+}
+
+.top-toolbar::-webkit-scrollbar,
+.format-bar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .mobile-drawer-backdrop {
+    display: block;
+    position: fixed;
+    top: var(--toolbar-height);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(2px);
+    z-index: 55;
+  }
+
+  .pane-sidebar {
+    position: fixed;
+    top: var(--toolbar-height);
+    left: 0;
+    bottom: 0;
+    width: min(270px, 82vw) !important;
+    z-index: 60;
+    border-radius: 0 var(--pane-radius) var(--pane-radius) 0;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .pane-resizer.resizer-sidebar {
+    display: none;
+  }
+
+  .toolbar-label {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .top-toolbar {
+    padding: 0 8px !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+  }
+
+  .toolbar-group {
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .toolbar-btn {
+    padding: 0 7px;
+    height: 30px;
+  }
+
+  .app-workspace {
+    padding: 0;
+    gap: 0;
+  }
+
+  .pane-list {
+    width: 100% !important;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+  }
+
+  .pane-resizer {
+    display: none;
+  }
+
+  .pane-canvas {
+    border-radius: 0;
+    border: none;
+  }
+
+  .canvas-header {
+    padding: 8px 14px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .canvas-scroll {
+    padding: 16px 16px 72px;
+  }
+
+  .note-title-input {
+    font-size: 22px;
+  }
+
+  .format-bar {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-card {
+    width: 96vw;
+    max-height: 92dvh;
+    border-radius: 16px;
+  }
 }

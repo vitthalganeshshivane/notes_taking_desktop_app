@@ -107,7 +107,7 @@ export function TopToolbar() {
           aria-label={workspaceMode === 'notes' ? 'New Note' : 'New Whiteboard'}
         >
           <SquarePen size={16} />
-          <span>{workspaceMode === 'notes' ? 'New Note' : 'New Board'}</span>
+          <span className="toolbar-label">{workspaceMode === 'notes' ? 'New Note' : 'New Board'}</span>
         </button>
       </div>
 
@@ -192,7 +192,7 @@ export function TopToolbar() {
           aria-label="Switch Design Language"
         >
           <Sparkles size={15} />
-          <span>{preferences.designLanguage === 'liquid-glass' ? 'Liquid Glass' : 'Sequoia'}</span>
+          <span className="toolbar-label">{preferences.designLanguage === 'liquid-glass' ? 'Liquid Glass' : 'Sequoia'}</span>
         </button>
 
         <button
@@ -231,7 +231,7 @@ export function TopToolbar() {
               >
                 {(syncStatus.account?.display_name || syncStatus.account?.email || 'U').slice(0, 2).toUpperCase()}
               </span>
-              <span>{syncStatus.account?.display_name || syncStatus.account?.email?.split('@')[0]}</span>
+              <span className="toolbar-label">{syncStatus.account?.display_name || syncStatus.account?.email?.split('@')[0]}</span>
             </>
           ) : (
             <span>Sign In</span>

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FileText,
   Clock,
@@ -44,6 +45,20 @@ export function Sidebar({ width }) {
   const [dragOverFolderId, setDragOverFolderId] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const onKey = (e) => {
+      if (e.key === 'Escape') setContextMenu(null);
+    };
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [contextMenu]);
 
   const smartItems = [
     { id: 'all', label: 'All Notes', icon: FileText, count: counts.all },
@@ -338,58 +353,64 @@ export function Sidebar({ width }) {
         </button>
       </div>
 
-      {contextMenu && (
-        <div
-          className="context-menu"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {contextMenu.type === 'folder' && (
-            <>
-              <button
-                className="context-menu-item"
-                onClick={() => {
-                  setCreatingFolderParent(contextMenu.item.id);
-                  setNewFolderName('');
-                  setContextMenu(null);
-                }}
-              >
-                New Subfolder
-              </button>
-              <button
-                className="context-menu-item"
-                onClick={() => {
-                  setRenamingId(contextMenu.item.id);
-                  setRenameValue(contextMenu.item.name);
-                  setContextMenu(null);
-                }}
-              >
-                Rename Folder
-              </button>
+      {contextMenu &&
+        createPortal(
+          <div
+            className="context-menu"
+            style={{
+              left: Math.min(contextMenu.x, window.innerWidth - 200),
+              top: Math.min(contextMenu.y, window.innerHeight - 160)
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {contextMenu.type === 'folder' && (
+              <>
+                <button
+                  className="context-menu-item"
+                  onClick={() => {
+                    setCreatingFolderParent(contextMenu.item.id);
+                    setNewFolderName('');
+                    setContextMenu(null);
+                  }}
+                >
+                  New Subfolder
+                </button>
+                <button
+                  className="context-menu-item"
+                  onClick={() => {
+                    setRenamingId(contextMenu.item.id);
+                    setRenameValue(contextMenu.item.name);
+                    setContextMenu(null);
+                  }}
+                >
+                  Rename Folder
+                </button>
+                <button
+                  className="context-menu-item danger"
+                  onClick={() => {
+                    setConfirmDeleteFolder(contextMenu.item);
+                    setContextMenu(null);
+                  }}
+                >
+                  Delete Folder
+                </button>
+              </>
+            )}
+            {contextMenu.type === 'tag' && (
               <button
                 className="context-menu-item danger"
-                onClick={() => {
-                  setConfirmDeleteFolder(contextMenu.item);
+                onClick={async () => {
+                  await deleteTag(contextMenu.item.id);
                   setContextMenu(null);
                 }}
               >
-                Delete Folder
+                Delete Tag
               </button>
-            </>
-          )}
-          {contextMenu.type === 'tag' && (
-            <button
-              className="context-menu-item danger"
-              onClick={async () => {
-                await deleteTag(contextMenu.item.id);
-                setContextMenu(null);
-              }}
-            >
-              Delete Tag
-            </button>
-          )}
-        </div>
-      )}
+            )}
+          </div>,
+          document.body
+        )}
 
       {confirmDeleteFolder && (
         <div className="modal-backdrop" onClick={() => setConfirmDeleteFolder(null)}>

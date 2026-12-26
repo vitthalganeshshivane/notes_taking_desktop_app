@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Plus, Pin, Star, AlertTriangle, ArrowUpDown, Trash2, RotateCcw } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore.js';
 
@@ -36,6 +37,20 @@ export function NotesList({ width, searchInputRef }) {
   const emptyTrash = useAppStore((s) => s.emptyTrash);
 
   const [contextMenu, setContextMenu] = useState(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const onKey = (e) => {
+      if (e.key === 'Escape') setContextMenu(null);
+    };
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [contextMenu]);
 
   const getHeaderTitle = () => {
     if (collection === 'all') return 'All Notes';
@@ -177,75 +192,81 @@ export function NotesList({ width, searchInputRef }) {
         )}
       </div>
 
-      {contextMenu && (
-        <div
-          className="context-menu"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {contextMenu.note.deleted_at ? (
-            <>
-              <button
-                className="context-menu-item"
-                onClick={() => {
-                  restoreNote(contextMenu.note.id);
-                  setContextMenu(null);
-                }}
-              >
-                <RotateCcw size={14} /> Restore Note
-              </button>
-              <button
-                className="context-menu-item danger"
-                onClick={() => {
-                  permanentDeleteNote(contextMenu.note.id);
-                  setContextMenu(null);
-                }}
-              >
-                <Trash2 size={14} /> Delete Permanently
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                className="context-menu-item"
-                onClick={() => {
-                  updateNote(contextMenu.note.id, { isPinned: !contextMenu.note.is_pinned });
-                  setContextMenu(null);
-                }}
-              >
-                {contextMenu.note.is_pinned ? 'Unpin' : 'Pin to Top'}
-              </button>
-              <button
-                className="context-menu-item"
-                onClick={() => {
-                  updateNote(contextMenu.note.id, { isFavorite: !contextMenu.note.is_favorite });
-                  setContextMenu(null);
-                }}
-              >
-                {contextMenu.note.is_favorite ? 'Remove from Favorites' : 'Add to Favorites'}
-              </button>
-              <button
-                className="context-menu-item"
-                onClick={() => {
-                  updateNote(contextMenu.note.id, { isArchived: !contextMenu.note.is_archived });
-                  setContextMenu(null);
-                }}
-              >
-                {contextMenu.note.is_archived ? 'Unarchive' : 'Archive'}
-              </button>
-              <button
-                className="context-menu-item danger"
-                onClick={() => {
-                  softDeleteNote(contextMenu.note.id);
-                  setContextMenu(null);
-                }}
-              >
-                Move to Trash
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      {contextMenu &&
+        createPortal(
+          <div
+            className="context-menu"
+            style={{
+              left: Math.min(contextMenu.x, window.innerWidth - 200),
+              top: Math.min(contextMenu.y, window.innerHeight - 190)
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {contextMenu.note.deleted_at ? (
+              <>
+                <button
+                  className="context-menu-item"
+                  onClick={() => {
+                    restoreNote(contextMenu.note.id);
+                    setContextMenu(null);
+                  }}
+                >
+                  <RotateCcw size={14} /> Restore Note
+                </button>
+                <button
+                  className="context-menu-item danger"
+                  onClick={() => {
+                    permanentDeleteNote(contextMenu.note.id);
+                    setContextMenu(null);
+                  }}
+                >
+                  <Trash2 size={14} /> Delete Permanently
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="context-menu-item"
+                  onClick={() => {
+                    updateNote(contextMenu.note.id, { isPinned: !contextMenu.note.is_pinned });
+                    setContextMenu(null);
+                  }}
+                >
+                  {contextMenu.note.is_pinned ? 'Unpin' : 'Pin to Top'}
+                </button>
+                <button
+                  className="context-menu-item"
+                  onClick={() => {
+                    updateNote(contextMenu.note.id, { isFavorite: !contextMenu.note.is_favorite });
+                    setContextMenu(null);
+                  }}
+                >
+                  {contextMenu.note.is_favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+                </button>
+                <button
+                  className="context-menu-item"
+                  onClick={() => {
+                    updateNote(contextMenu.note.id, { isArchived: !contextMenu.note.is_archived });
+                    setContextMenu(null);
+                  }}
+                >
+                  {contextMenu.note.is_archived ? 'Unarchive' : 'Archive'}
+                </button>
+                <button
+                  className="context-menu-item danger"
+                  onClick={() => {
+                    softDeleteNote(contextMenu.note.id);
+                    setContextMenu(null);
+                  }}
+                >
+                  Move to Trash
+                </button>
+              </>
+            )}
+          </div>,
+          document.body
+        )}
     </section>
   );
 }

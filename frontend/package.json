@@ -1,0 +1,39 @@
+{
+  "name": "macos-notes-web",
+  "version": "1.0.0",
+  "description": "Online web application for Notes & Whiteboards with Liquid Glass and Sequoia Classic themes",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/build-web.js",
+    "preview": "npm run build && npx serve dist"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@tiptap/extension-character-count": "^3.35.2",
+    "@tiptap/extension-color": "^3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-placeholder": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extension-task-item": "^3.35.2",
+    "@tiptap/extension-task-list": "^3.35.2",
+    "@tiptap/extension-text-align": "^3.35.2",
+    "@tiptap/extension-text-style": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "lucide-react": "^1.89.0",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "scrypt-js": "^3.0.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "esbuild-wasm": "^0.28.2",
+    "vite": "^6.2.0"
+  }
+}

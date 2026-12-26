@@ -1,0 +1,31 @@
+:root[data-theme="sequoia"][data-appearance="light"] {
+  --sidebar-bg: #ececef;
+  --list-bg: #f7f7f9;
+  --toolbar-bg: #f3f3f5;
+  --popover-bg: #ffffff;
+  --glass-blur: none;
+  --glass-highlight: none;
+  --glass-border: 1px solid var(--border-hairline);
+  --pane-radius: 0px;
+  --pane-gap: 0px;
+  --item-radius: 6px;
+  --control-radius: 6px;
+  --sidebar-shadow: none;
+  --window-backdrop: #ececef;
+}
+
+:root[data-theme="sequoia"][data-appearance="dark"] {
+  --sidebar-bg: #232325;
+  --list-bg: #1c1c1e;
+  --toolbar-bg: #252528;
+  --popover-bg: #2c2c2e;
+  --glass-blur: none;
+  --glass-highlight: none;
+  --glass-border: 1px solid var(--border-hairline);
+  --pane-radius: 0px;
+  --pane-gap: 0px;
+  --item-radius: 6px;
+  --control-radius: 6px;
+  --sidebar-shadow: none;
+  --window-backdrop: #1c1c1e;
+}
